@@ -1,0 +1,92 @@
+% =============================================================================
+% HÌNH 1: SƠ ĐỒ KHỐI TỔNG THỂ HỆ THỐNG ĐO NHIỆT ĐỘ, ĐỘ ẨM VÀ ÁP SUẤT (CÂU 1)
+% =============================================================================
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize]
+
+  % --- Khối trung tâm MCU ---
+  \node[mcublock, minimum width=4.9cm, minimum height=4.4cm] (mcu) at (0,0) {%
+    {\normalsize\bfseries EFR32xG21}\\[2pt]
+    {\scriptsize\normalfont (BRD4180B + BRD4001A)}\\[5pt]
+    \rule{4.1cm}{0.4pt}\\[4pt]
+    {\scriptsize\normalfont $\bullet$ HAL: I2C0, USART2 (SPI), VCOM}\\[2pt]
+    {\scriptsize\normalfont $\bullet$ Lọc số DSP (RAW/MA/EMA/Med)}\\[2pt]
+    {\scriptsize\normalfont $\bullet$ Non-blocking \texttt{app\_timer}}\\[2pt]
+    {\scriptsize\normalfont $\bullet$ Lưu cấu hình Flash NVM3}\\[2pt]
+    {\scriptsize\normalfont $\bullet$ Ngăn xếp BLE 5.x (Kênh 37--39)}
+  };
+
+  % --- Khối cảm biến (bên trái, khoảng trống 3.6 cm cho nhãn) ---
+  \node[sensorblock, left=3.6cm of mcu, yshift=1.28cm, minimum width=4.0cm, minimum height=1.45cm] (aht) {%
+    \textbf{Cảm biến AHT20}\\[1pt]
+    {\scriptsize Nhiệt độ ($^\circ$C) \& Độ ẩm (\%RH)}\\
+    {\scriptsize Địa chỉ \iic: \texttt{0x38} | CRC-8}
+  };
+
+  \node[sensorblock, left=3.6cm of mcu, yshift=-1.28cm, minimum width=4.0cm, minimum height=1.45cm] (bmp) {%
+    \textbf{Cảm biến BMP280}\\[1pt]
+    {\scriptsize Áp suất (hPa) \& Nhiệt độ ($^\circ$C)}\\
+    {\scriptsize SPI 4 dây Mode 3 @ 500 kHz}
+  };
+
+  % --- Khối ứng dụng đầu cuối (bên phải, khoảng trống 3.9 cm cho nhãn) ---
+  \node[hostblock, right=3.9cm of mcu, yshift=1.28cm, minimum width=4.2cm, minimum height=1.45cm] (pc) {%
+    \textbf{Ứng dụng PC (Ngôn ngữ C)}\\[1pt]
+    {\scriptsize Cấu hình nóng chu kỳ / bộ lọc}\\
+    {\scriptsize Lưu CSV \& Đồng bộ CSDL}
+  };
+
+  \node[hostblock, right=3.9cm of mcu, yshift=-1.28cm, minimum width=4.2cm, minimum height=1.45cm] (phone) {%
+    \textbf{App Android BleEnvMonitor}\\[1pt]
+    {\scriptsize Giải mã gói \texttt{0x02FF} (8 B LE)}\\
+    {\scriptsize Đồ thị thời gian thực \& Room SQLite}
+  };
+
+  % --- Khối ngoại vi hiển thị & cảnh báo (bên dưới, căn đối xứng thoáng) ---
+  \node[warnblock, below=1.55cm of mcu, xshift=-2.8cm, minimum width=4.4cm, minimum height=1.35cm] (lcd) {%
+    \textbf{Memory LCD 128$\times$128}\\[1pt]
+    {\scriptsize Thư viện GLIB + DMD}\\
+    {\scriptsize Dùng chung SPI Mode 0 (SCS=PC03)}
+  };
+
+  \node[secblock, below=1.55cm of mcu, xshift=2.8cm, minimum width=4.1cm, minimum height=1.35cm] (led) {%
+    \textbf{LED1 Cảnh báo (PD03)}\\[1pt]
+    {\scriptsize Kích hoạt khi $T \ge T_{\text{thresh}}$}\\
+    {\scriptsize (Mặc định $35{,}0^\circ\text{C}$)}
+  };
+
+  % --- Mũi tên kết nối (nhãn gọn, không đè khung) ---
+  \draw[biarrow, draw=emeraldaccent] (aht.east) --
+    node[lbl, above=3pt]{\iic\ (100 kHz)}
+    node[lbl, below=3pt]{\texttt{PB00 / PB01}}
+    (mcu.west |- aht.east);
+
+  \draw[biarrow, draw=emeraldaccent] (bmp.east) --
+    node[lbl, above=3pt]{SPI 4 dây (Mode 3)}
+    node[lbl, below=3pt]{\texttt{PC00--02, PD02}}
+    (mcu.west |- bmp.east);
+
+  \draw[biarrow, draw=tealaccent] (mcu.east |- pc.west) --
+    node[lbl, above=3pt]{UART VCOM (115200)}
+    node[lbl, below=3pt]{\texttt{\$...*XX} + XOR}
+    (pc.west);
+
+  \draw[rfarrow] (mcu.east |- phone.west) --
+    node[lbl, above=3pt]{BLE Adv (2,4 GHz)}
+    node[lbl, below=3pt]{20--10.240 ms | Ch 37--39}
+    (phone.west);
+
+  % Kết nối trực giao xuống LCD & LED
+  \draw[busarrow, draw=amberaccent] ($(mcu.south)+(-1.1,0)$) -- ++(0,-0.65) -| (lcd.north);
+  \node[lbl, anchor=south] at ($(mcu.south)+(-2.15,-0.58)$) {SPI Mode 0};
+
+  \draw[busarrow, draw=roseaccent] ($(mcu.south)+(1.1,0)$) -- ++(0,-0.65) -| (led.north);
+  \node[lbl, anchor=south] at ($(mcu.south)+(2.15,-0.58)$) {GPIO Output};
+
+\end{tikzpicture}%
+}
+\caption{Sơ đồ khối kiến trúc tổng thể hệ thống đo nhiệt độ, độ ẩm và áp suất (Câu 1).}
+\label{fig:cau1_block}
+\end{figure}

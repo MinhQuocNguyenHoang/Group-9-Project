@@ -1,0 +1,44 @@
+% =============================================================================
+% I.3.e. GIAO TIẾP UART VCOM HAI CHIỀU & TẬP LỆNH CẤU HÌNH CÂU 1
+% =============================================================================
+\subsubsection{Giao tiếp UART VCOM hai chiều và giao thức đóng khung bản tin}
+
+Giao tiếp giữa EFR32xG21 và ứng dụng PC thực hiện qua cổng USB J-Link VCOM (115200 bps, 8N1) trong \texttt{cau1/services/pc\_uart\_protocol.c}. Các bản tin truyền nhận hai chiều đều được đóng khung theo mẫu \texttt{\$<BODY>*<XX>\textbackslash r\textbackslash n}, trong đó \texttt{<XX>} là hai ký tự HEX biểu diễn mã XOR checksum 8-bit tính trên phần nội dung \texttt{<BODY>}. Cách đóng khung này giúp cả MCU và ứng dụng PC phát hiện, bỏ qua các chuỗi bị nhiễu hoặc mất ký tự trên đường truyền nối tiếp. Bảng~\ref{tab:uart_protocol_cau1} liệt kê các bản tin và lệnh hỗ trợ ở Câu 1.
+
+\begin{table}[H]
+\centering
+\caption{Đặc tả tập lệnh và bản tin UART VCOM hai chiều (115200 bps, 8N1) của Câu 1.}
+\label{tab:uart_protocol_cau1}
+\renewcommand{\arraystretch}{1.15}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Chiều} & \textbf{Khung bản tin / Lệnh} & \textbf{Chức năng \& Phản hồi} \\
+\midrule
+MCU $\rightarrow$ PC & \texttt{\$DATA,<id>,<aT>,<aH>,...*XX} & Truyền 4 thông số cảm biến, độ cao, cấu hình, cờ cảnh báo, trạng thái AHT/BMP và 16 ký tự HEX payload BLE. \\
+MCU $\rightarrow$ PC & \texttt{\$CFG,PERIOD=...,BLE\_INT=...*XX} & Đồng bộ toàn bộ cấu hình hiện hành của MCU lên PC. \\
+PC $\rightarrow$ MCU & \texttt{SET:PERIOD=<200..60000>} & Đổi chu kỳ lấy mẫu (ms), lưu NVM3, cập nhật timer/LCD, phản hồi \texttt{\$ACK}. \\
+PC $\rightarrow$ MCU & \texttt{SET:BLE\_INT=<20..10240>} & Đổi chu kỳ BLE Advertising (ms) tức thời không cần reset. \\
+PC $\rightarrow$ MCU & \texttt{SET:FILTER=<0..3>} / \texttt{MASK=<1..15>} & Đổi nóng bộ lọc DSP và bitmask 4 thông số cần lấy/quảng bá. \\
+PC $\rightarrow$ MCU & \texttt{SET:THRESH} / \texttt{SET:NAME} & Đổi ngưỡng cảnh báo LED1 ($^\circ$C) và tên BLE ($\le 14$ ký tự). \\
+PC $\rightarrow$ MCU & \texttt{GET:NOW} / \texttt{GET:CFG} / \texttt{RESET:CFG} & Đo tức thời / đồng bộ cấu hình / khôi phục mặc định. \\
+PC $\rightarrow$ MCU & \texttt{TEST:I2C} / \texttt{TEST:SPI} & Tự chẩn đoán phần cứng bus \iic\ (\texttt{i2c\_bus\_scan}) và SPI (\texttt{spi\_bus\_run\_diagnostic}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{lstlisting}[style=cstylebase]
+// app_pc/mesh_pc_app.c: Kiểm tra khung $<BODY>*<XX> và XOR checksum 8-bit
+static bool verify_framed_line(char *line, char **body_out) {
+  if (!line || line[0] != '$') return false;
+  char *star = strrchr(line + 1, '*');
+  if (!star || strlen(star + 1) < 2) return false;
+  unsigned int rx_cs = 0;
+  if (sscanf(star + 1, "%2x", &rx_cs) != 1) return false;
+  *star = '\0';
+  uint8_t cs = 0;
+  for (size_t i = 1; line[i] != '\0'; i++) cs ^= (uint8_t)line[i];
+  if (cs != (uint8_t)rx_cs) return false;
+  *body_out = line + 1;  return true;
+}
+\end{lstlisting}

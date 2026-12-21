@@ -1,0 +1,13 @@
+[2026-12-09 10:22:18] AUTH_FAIL src=0x2003 seq=397 auth_fail=1 replay_drop=0
+[2026-12-09 10:22:23] AUTH_FAIL src=0x2003 seq=403 auth_fail=2 replay_drop=0
+[2026-12-09 10:52:41] AUTH_FAIL src=0x2003 seq=122 auth_fail=1 replay_drop=0
+[2026-12-09 10:52:44] REPLAY_BLOCKED src=0x2003 seq=129 auth_fail=1 replay_drop=1
+[2026-12-09 10:54:27] AUTH_FAIL src=0x2003 seq=335 auth_fail=2 replay_drop=1
+[2026-12-09 10:54:36] REPLAY_BLOCKED src=0x2003 seq=353 auth_fail=2 replay_drop=2
+[2026-12-09 10:54:41] AUTH_FAIL src=0x2003 seq=365 auth_fail=3 replay_drop=2
+[2026-12-09 10:54:59] AUTH_FAIL src=0x2003 seq=384 auth_fail=4 replay_drop=2
+[2026-12-09 10:55:30] REPLAY_BLOCKED src=0x2003 seq=391 auth_fail=4 replay_drop=3
+[2026-12-09 10:59:38] AUTH_FAIL src=0x2003 seq=469 auth_fail=5 replay_drop=3
+[2026-12-09 10:59:50] AUTH_FAIL src=0x2003 seq=493 auth_fail=6 replay_drop=3
+[2026-12-09 11:34:41] AUTH_FAIL src=0x2002 seq=119 auth_fail=1 replay_drop=0
+[2026-12-09 11:34:43] REPLAY_BLOCKED src=0x2002 seq=123 auth_fail=1 replay_drop=1

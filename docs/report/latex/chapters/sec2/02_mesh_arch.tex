@@ -1,0 +1,32 @@
+% =============================================================================
+% II.2. KIẾN TRÚC MẠNG BLE-MESH & THIẾT KẾ VENDOR MODEL (CÂU 3)
+% =============================================================================
+\subsection{Kiến trúc mạng BLE-Mesh và thiết kế Vendor Model}
+
+Phát triển từ hệ thống đo cảm biến Câu 1, kiến trúc mạng BLE-Mesh Câu 3 được thiết kế theo mô hình định tuyến hai chiều qua 2 địa chỉ nhóm độc lập (\texttt{0xC002} cho chiều dữ liệu lên và \texttt{0xC001} cho chiều ACK/cấu hình xuống), cho phép nhiều node Client đồng thời gửi dữ liệu trực tiếp hoặc chuyển tiếp đa chặng qua Relay Node về Server Gateway. Hình~\ref{fig:cau3_mesh_arch} mô tả tổng thể kiến trúc mạng và luồng đồng bộ đám mây Supabase.
+
+\input{diagrams/fig_cau3_mesh_arch}
+
+Toàn bộ định nghĩa dùng chung giữa các node được chuẩn hóa trong tệp \texttt{my\_model\_def.h} (\texttt{VENDOR\_ID = 0x1221}). Bảng~\ref{tab:mesh_protocol} tóm tắt bảng phân bổ Model ID, địa chỉ nhóm và các mã lệnh Opcode phục vụ thu thập dữ liệu, đo đạc hiệu năng và điều khiển từ xa.
+
+\begin{table}[H]
+\centering
+\caption{Đặc tả Vendor Model (\texttt{VENDOR\_ID = 0x1221}), địa chỉ nhóm và tập Opcode của mạng BLE-Mesh Câu 3.}
+\label{tab:mesh_protocol}
+\renewcommand{\arraystretch}{1.22}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\toprule
+\textbf{Thành phần} & \textbf{Mã định danh} & \textbf{Hướng truyền} & \textbf{Chức năng trong hệ thống} \\
+\midrule
+Vendor Server Model & \texttt{0x1111} & SUB \texttt{0xC002} / PUB \texttt{0xC001} & Gateway thu thập đa Client (tối đa 4 node), giải mã, đo DWT \& đẩy UART \\
+Vendor Client Model & \texttt{0x2222} & PUB \texttt{0xC002} / SUB \texttt{0xC001} & Node cảm biến AHT20, lọc DSP, nén, mã hóa AES-CCM \& đo năng lượng \\
+Vendor Relay Model  & \texttt{0x3333} & SUB/PUB \texttt{0xC002} & Chuyển tiếp đa chặng với $\text{TTL} = 5$ mở rộng vùng phủ sóng \\
+\midrule
+\texttt{OPCODE\_AHT20\_DATA}  & \texttt{0x05} & Client $\rightarrow$ Server & Khung dữ liệu cảm biến đã nén + mã hóa (4--19 byte) \\
+\texttt{OPCODE\_EVAL\_ACK}    & \texttt{0x06} & Server $\rightarrow$ Client & Bản tin ACK 3 byte (\texttt{seq\_lo, seq\_hi, flags}) đo độ trễ $\text{RTT}/2$ \& báo thiếu Keyframe \\
+\texttt{OPCODE\_EVAL\_REPORT} & \texttt{0x07} & Client $\rightarrow$ Server & Báo cáo định kỳ 20 byte: \texttt{tx\_total}, \texttt{ack\_rx}, delay, công suất mW, $\mu$J/pkt, \texttt{enc\_us} \\
+\texttt{OPCODE\_REMOTE\_CFG}  & \texttt{0x08} & Server $\rightarrow$ Client & Lệnh cấu hình 5 byte (\texttt{cmd\_id + int32}) cho chu kỳ, DSP, nén, bảo mật và 3 kịch bản test tấn công (\texttt{TAMPER}, \texttt{REPLAY}, \texttt{BADKEY}) \\
+\bottomrule
+\end{tabularx}
+\end{table}

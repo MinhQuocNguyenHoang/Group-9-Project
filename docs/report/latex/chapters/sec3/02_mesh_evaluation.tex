@@ -1,0 +1,88 @@
+% =============================================================================
+% III.2. ĐÁNH GIÁ ĐỊNH LƯỢNG 4 TIÊU CHÍ HỆ THỐNG BLE-MESH (CÂU 3)
+% =============================================================================
+\subsection{Đánh giá hiệu năng hệ thống BLE-Mesh theo 4 tiêu chí}
+
+Số liệu đánh giá dưới đây được trích từ tập nhật ký đo thực tế trong thư mục \texttt{app\_pc/sample\_data/} (ghi nhận ngày 09/12/2026 trên hai node Client vật lý \texttt{0x2003} và \texttt{0x2002}). Tập dữ liệu gồm 5 phiên chạy liên tục với tổng cộng 6.195 gói tin phát, 5.666 dòng dữ liệu cảm biến (\texttt{mesh\_sensor\_data.csv}), 891 bản ghi đánh giá định kỳ (\texttt{mesh\_eval\_report.csv}) và 13 sự kiện bảo mật (\texttt{mesh\_security\_events.log}).
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp kết quả thực nghiệm qua 5 phiên đo liên tục của mạng BLE-Mesh Câu 3.}
+\label{tab:eval_5sessions}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{4.2pt}
+\footnotesize
+\begin{tabular}{@{}cccccccccc@{}}
+\toprule
+\textbf{Phiên} & \textbf{Node} & \textbf{Thời gian} & \textbf{TX} & \textbf{RX OK} & \textbf{PLR (\%)} & \textbf{Delay TB} & \textbf{P (mW)} & \textbf{E/pkt ($\mu$J)} & \textbf{Nén (\%)} \\
+\midrule
+P1 & \texttt{0x2003} & 10:18--10:22 & 405   & 390   & 3,20 & 85 ms & 25,2 & 770 & 57,16 \\
+P2 & \texttt{0x2003} & 10:22--10:27 & 280   & 272   & 2,85 & 83 ms & 25,3 & 784 & 56,38 \\
+P3 & \texttt{0x2003} & 10:27--10:45 & 2.075 & 1.955 & 5,64 & 84 ms & 25,7 & 762 & 56,76 \\
+P4 & \texttt{0x2003} & 10:52--11:22 & 3.175 & 3.064 & 3,36 & 82 ms & 25,6 & 827 & 56,80 \\
+P5 & \texttt{0x2002} & 11:33--11:35 & 260   & 246   & 1,98 & 86 ms & 25,2 & 872 & 56,41 \\
+\midrule
+\multicolumn{3}{l}{\textbf{Tổng / Trung bình toàn hệ thống}} & \textbf{6.195} & \textbf{5.927} & \textbf{3,41*} & \textbf{84,0 ms} & \textbf{25,4 mW} & \textbf{803 $\mu$J} & \textbf{56,70} \\
+\bottomrule
+\end{tabular}
+\\[3pt]
+{\scriptsize\textit{*PLR trung bình cộng 5 phiên; tổng tỷ lệ mất gói cộng dồn trên toàn bộ 6.195 gói là 4,0\% (không tính các gói tấn công chủ động bị chặn). Phiên P4 kéo dài 30 phút liên tục có chèn kiểm thử tấn công (\texttt{auth\_fail = 6}, \texttt{replay\_drop = 3}).}}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{So sánh thực nghiệm hiệu quả nén và chi phí giải mã theo từng chế độ (\texttt{mesh\_sensor\_data.csv}).}
+\label{tab:eval_comp_modes}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{4.5pt}
+\footnotesize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Cấu hình (\texttt{comp}, \texttt{sec})} & \textbf{Số mẫu} & \textbf{Wire TB (B)} & \textbf{Gốc (B)} & \textbf{Giảm tải} & \textbf{Segments TB} & \textbf{Giải mã DWT} \\
+\midrule
+\texttt{NONE + AES-CCM} (0, 1)*     & Đối chứng & 19,00 & 19,0 & 0,0\%  & 3,00 & $\approx 565\,\mu\text{s}$ \\
+\texttt{BITPACK + AES-CCM} (1, 1)   & 26        & 10,00 & 19,0 & 47,4\% & 2,00 & $561{,}3\,\mu\text{s}$ \\
+\texttt{DELTA + AES-CCM} (2, 1)     & 5.609     & 8,21  & 19,0 & 56,8\% & 1,11 & $566{,}8\,\mu\text{s}$ \\
+\texttt{DELTA + Plaintext} (2, 0)   & 31        & 4,39  & 15,0 & 70,7\% & 1,00 & $26{,}6\,\mu\text{s}$ \\
+\bottomrule
+\end{tabular}
+\\[3pt]
+{\scriptsize\textit{*Chế độ \texttt{NONE} 19 B được dùng làm mốc cơ sở (baseline) trong bộ tính toán tỷ lệ tiết kiệm tải và năng lượng TX của \texttt{mesh\_energy.c}.}}
+\end{table}
+
+Hình~\ref{fig:eval_comp_sec} và Hình~\ref{fig:eval_sessions} trực quan hóa các số liệu đo đạc từ hai bảng trên.
+
+\input{diagrams/fig_eval_charts}
+
+Dựa trên kết quả thực nghiệm, nhóm phân tích hệ thống theo bốn tiêu chí chính như sau:
+
+\begin{enumerate}
+  \item \textbf{Năng lượng tiêu thụ:} Theo mô hình hiệu chuẩn trong \texttt{mesh\_energy.c}, công suất trung bình của node Client dao động từ 25,2 đến 25,7 mW (tương đương dòng trung bình khoảng 7,6 mA ở 3,3 V do vẫn bật cửa sổ lắng nghe RX BLE-Mesh). Năng lượng hoạt động trên mỗi gói truyền (gồm CPU, cảm biến AHT20 và phát RF) nằm trong khoảng 762--872 $\mu$J/gói. Khi bật nén \texttt{DELTA}, kích thước trung bình giảm từ 19 B (3 segment) xuống còn 8,21 B (1,11 segment), giảm 56,7\% tải truyền vô tuyến và hạn chế phát sinh phụ phí thu Block ACK SAR.
+
+  \item \textbf{Thời gian trễ gói tin:} Độ trễ một chiều ước lượng qua $\text{RTT}/2$ giữa Client và Server ổn định ở mức 82--86 ms trên cả hai node \texttt{0x2003} và \texttt{0x2002}, với mức cực đại 221--311 ms khi gặp phát lặp tầng mạng hoặc nhiễu kênh 2,4 GHz. Thời gian xử lý AES-128-CCM đo bằng phần cứng DWT chỉ khoảng 496--527 $\mu$s lúc mã hóa và 556--567 $\mu$s lúc giải mã (tổng cộng $\approx 1{,}08\text{ ms}$, chiếm dưới 1,3\% độ trễ truyền vô tuyến), nên không ảnh hưởng đáng kể tới tốc độ đáp ứng của hệ thống.
+
+  \item \textbf{Tỷ lệ mất mát gói tin (PLR):} Trong môi trường phòng thí nghiệm có nhiều nguồn phát Wi-Fi 2,4 GHz, PLR dao động trong khoảng 1,98\%--5,64\% (trung bình 3,41\% qua 5 phiên, tỷ lệ nhận đạt trên 96\%). Kết hợp giữa cấu hình \texttt{nettx(2, 2)}, $\text{TTL} = 5$ và phản hồi \texttt{EVAL\_ACK\_NEED\_KEYFRAME} giúp phiên chạy 30 phút (3.175 gói ở P4) duy trì đồng bộ giải nén Delta ổn định.
+
+  \item \textbf{Khả năng bảo mật:} Trong các lượt thử nghiệm chủ động gửi lệnh \texttt{TEST:TAMPER} (lật 1 bit bản mã), \texttt{TEST:BADKEY} (mã hóa sai khóa 128-bit) và \texttt{TEST:REPLAY} (phát lại gói cũ), Server đều phát hiện và loại bỏ các gói không hợp lệ. Tổng cộng 13/13 sự kiện thử nghiệm (9 lần \texttt{AUTH\_FAIL} và 4 lần \texttt{REPLAY\_BLOCKED} trên hai node \texttt{0x2003}, \texttt{0x2002}) được ghi lại trong \texttt{mesh\_security\_events.log}, và không ghi nhận dữ liệu giả mạo nào được lưu vào tệp CSV hay cơ sở dữ liệu Supabase. Bảng~\ref{tab:sec_events} trích dẫn một số dòng nhật ký tiêu biểu.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Trích dẫn nhật ký thực nghiệm chặn tấn công bảo mật (\texttt{mesh\_security\_events.log}).}
+\label{tab:sec_events}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4.5pt}
+\footnotesize
+\begin{tabular}{@{}llccl@{}}
+\toprule
+\textbf{Thời điểm} & \textbf{Loại sự kiện chặn} & \textbf{Node nguồn} & \textbf{Seq} & \textbf{Ý nghĩa kiểm chứng} \\
+\midrule
+2026-12-09 10:22:18 & \texttt{AUTH\_FAIL}      & \texttt{0x2003} & 397 & Lật bit / sai khóa bị thẻ MIC 32-bit loại bỏ \\
+2026-12-09 10:52:41 & \texttt{AUTH\_FAIL}      & \texttt{0x2003} & 122 & Chặn gói giả mạo trong phiên chạy 30 phút \\
+2026-12-09 10:52:44 & \texttt{REPLAY\_BLOCKED} & \texttt{0x2003} & 129 & Cửa sổ trượt 32 gói chặn gói phát lại cũ \\
+2026-12-09 10:54:36 & \texttt{REPLAY\_BLOCKED} & \texttt{0x2003} & 353 & Chặn phát lại liên tiếp không cập nhật dữ liệu \\
+2026-12-09 11:34:41 & \texttt{AUTH\_FAIL}      & \texttt{0x2002} & 119 & Xác thực độc lập trên node Client thứ hai \\
+2026-12-09 11:34:43 & \texttt{REPLAY\_BLOCKED} & \texttt{0x2002} & 123 & Cửa sổ Anti-Replay tách riêng theo \texttt{src\_addr} \\
+\bottomrule
+\end{tabular}
+\end{table}

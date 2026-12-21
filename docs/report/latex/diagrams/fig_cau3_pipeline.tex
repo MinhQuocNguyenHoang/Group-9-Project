@@ -1,0 +1,101 @@
+% =============================================================================
+% HÌNH 5: LƯU ĐỒ PIPELINE XỬ LÝ SỐ, NÉN DỮ LIỆU & BẢO MẬT AES-128-CCM (CÂU 3)
+% =============================================================================
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.52cm and 1.4cm]
+
+  % ==================== CỘT TRÁI: CLIENT NODE (PHÁT) ====================
+  \node[fcstart, minimum width=5.0cm] (c_start) {CLIENT NODE (Phát bản tin)};
+
+  \node[fcproc, below=of c_start, text width=5.2cm] (c_dsp) {%
+    \textbf{1. Xử lý số DSP (\texttt{mesh\_dsp.c})}\\
+    Đọc AHT20 $\rightarrow$ Lọc \texttt{RAW / MovAvg(5) / EMA(0.3) / Median(3)}
+  };
+
+  \node[fcproc, below=of c_dsp, text width=5.2cm] (c_comp) {%
+    \textbf{2. Nén dữ liệu (\texttt{mesh\_codec.c})}\\
+    $\bullet$ \texttt{NONE}: 12 B raw (19 B secured, 3 seg)\\
+    $\bullet$ \texttt{BITPACK}: 3 B 12-bit (10 B, 2 seg)\\
+    $\bullet$ \texttt{DELTA}: 2 B $\Delta$ 6-bit (8 B, \textbf{1 seg})
+  };
+
+  \node[fcdec, below=0.5cm of c_comp, aspect=2.6] (c_sec_dec) {Bật bảo mật\\AES-128-CCM?};
+
+  \node[fcproc, below=0.5cm of c_sec_dec, text width=5.2cm, fill=softrose!70, draw=roseaccent] (c_aes) {%
+    \textbf{3. Mã hóa E2E (\texttt{mesh\_crypto.c})}\\
+    Tạo Nonce 13 B (\texttt{src\_addr}, \texttt{seq}, \texttt{hdr})\\
+    AES-128-CCM (RFC 3610) $\rightarrow$ Ciphertext + MIC 4 B
+  };
+
+  \node[fcio, below=0.55cm of c_aes, text width=5.1cm] (c_tx) {%
+    Đo năng lượng (\texttt{mesh\_energy.c});\\
+    Publish \texttt{OPCODE\_AHT20\_DATA} (\texttt{0xC002})
+  };
+
+  % ==================== CỘT PHẢI: SERVER NODE (THU) ====================
+  \node[fcstart, right=3.2cm of c_start, minimum width=5.2cm] (s_start) {SERVER NODE (Thu \& Xác thực)};
+
+  \node[fcproc, below=of s_start, text width=5.2cm] (s_rx) {%
+    Nhận \texttt{OPCODE\_AHT20\_DATA};\\
+    Bắt đầu đếm \texttt{DWT->CYCCNT} ($\mu$s);\\
+    Khôi phục \texttt{seq\_num} 16-bit
+  };
+
+  \node[fcdec, below=0.48cm of s_rx, aspect=2.6] (s_rep) {Kiểm tra cửa sổ\\Anti-Replay (32)?};
+
+  \node[fcdec, below=0.55cm of s_rep, aspect=2.6] (s_mic) {Xác thực MIC 32-bit\\\& Giải mã AES-CCM?};
+
+  \node[fcdec, below=0.55cm of s_mic, aspect=2.6] (s_kf) {Có Keyframe gốc\\(chế độ DELTA)?};
+
+  \node[fcok, below=0.55cm of s_kf, text width=5.2cm] (s_ok) {%
+    Commit cửa sổ Replay; Giải nén $T, H$;\\
+    Gửi \texttt{EVAL\_ACK\_OK} (\texttt{0xC001}) đo RTT/2;\\
+    Xuất \texttt{\$MESH\_DATA,...*XX} lên PC $\rightarrow$ Supabase
+  };
+
+  % --- Các hộp xử lý lỗi bảo mật / thiếu keyframe ---
+  \node[fcerr, right=1.45cm of s_rep, text width=3.2cm] (e_rep) {%
+    \textbf{Chặn Replay!}\\
+    Tăng \texttt{sec\_replay\_drop}\\
+    Báo \texttt{REPLAY\_BLOCKED}
+  };
+  \node[fcerr, right=1.45cm of s_mic, text width=3.2cm] (e_mic) {%
+    \textbf{Lỗi xác thực!}\\
+    Tăng \texttt{sec\_auth\_fail}\\
+    Báo \texttt{AUTH\_FAIL}
+  };
+  \node[warnblock, right=1.45cm of s_kf, text width=3.2cm, minimum height=0.8cm] (e_kf) {%
+    Gửi cờ \texttt{NEED\_KEYFRAME}\\
+    yêu cầu Client phát lại gốc
+  };
+
+  % --- Mũi tên cột Client ---
+  \draw[busarrow] (c_start) -- (c_dsp);
+  \draw[busarrow] (c_dsp) -- (c_comp);
+  \draw[busarrow] (c_comp) -- (c_sec_dec);
+  \draw[busarrow] (c_sec_dec.south) -- node[lbl, right]{Có} (c_aes.north);
+  \draw[busarrow] (c_sec_dec.west) -- ++(-1.1,0) node[lbl, above, pos=0.45]{Không} |- (c_tx.west);
+  \draw[busarrow] (c_aes) -- (c_tx);
+
+  % --- Kết nối không dây giữa Client -> Server ---
+  \draw[rfarrow, very thick] (c_tx.east) -- ++(0.95,0) |- node[lbl, pos=0.25, sloped, above]{Kênh vô tuyến BLE-Mesh} (s_rx.west);
+
+  % --- Mũi tên cột Server ---
+  \draw[busarrow] (s_start) -- (s_rx);
+  \draw[busarrow] (s_rx) -- (s_rep);
+  \draw[busarrow] (s_rep.south) -- node[lbl, right]{Hợp lệ} (s_mic.north);
+  \draw[busarrow, draw=roseaccent] (s_rep.east) -- node[lbl, above]{Trùng/Cũ} (e_rep.west);
+
+  \draw[busarrow] (s_mic.south) -- node[lbl, right]{Đúng MIC} (s_kf.north);
+  \draw[busarrow, draw=roseaccent] (s_mic.east) -- node[lbl, above]{Sai} (e_mic.west);
+
+  \draw[busarrow] (s_kf.south) -- node[lbl, right]{Có} (s_ok.north);
+  \draw[busarrow, draw=amberaccent] (s_kf.east) -- node[lbl, above]{Thiếu} (e_kf.west);
+
+\end{tikzpicture}%
+}
+\caption{Lưu đồ pipeline xử lý số DSP, nén thích nghi và bảo mật đầu cuối AES-128-CCM + Anti-Replay trên mạng BLE-Mesh.}
+\label{fig:cau3_pipeline}
+\end{figure}

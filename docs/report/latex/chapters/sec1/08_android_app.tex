@@ -1,0 +1,33 @@
+% =============================================================================
+% I.3.f. ỨNG DỤNG BLE TRÊN ĐIỆN THOẠI (ANDROID BLE ENVIRONMENT MONITOR)
+% =============================================================================
+\subsubsection{Ứng dụng BLE trên điện thoại (\texttt{BleEnvMonitor})}
+
+Nhóm xây dựng ứng dụng Android Native mang tên \textbf{BLE Environment Monitor} (Kotlin, Jetpack Compose, Material 3) theo kiến trúc Clean Architecture kết hợp MVVM (\texttt{StateFlow}), hỗ trợ Android 8.0 đến Android 15 (mã nguồn đặt tại \texttt{23DTV\_CLC2\_Nhom9\_Code/app\_android/BleEnvMonitor/}). Ứng dụng dùng để thu nhận trực tiếp gói BLE Advertising từ các bo mạch EFR32xG21, vẽ đồ thị thời gian thực và lưu trữ lịch sử đo cục bộ.
+
+Ở tầng quét BLE (\texttt{BleScannerManager.kt}), ứng dụng chạy \texttt{BluetoothLeScanner} ở chế độ \texttt{SCAN\_MODE\_LOW\_LATENCY} theo chu kỳ 4 phút quét và 5 giây nghỉ để tránh cơ chế tự ngắt quét nền của hệ điều hành Android. Quyền \texttt{BLUETOOTH\_SCAN} được khai báo thêm cờ \texttt{neverForLocation} nên các máy Android 12 trở lên có thể quét trực tiếp mà không cần bật GPS.
+
+Khi bắt được gói tin có mã nhà sản xuất \texttt{0x02FF}, lớp \texttt{PacketParser.kt} tách 8 byte Little-Endian theo đúng định dạng ở Bảng~\ref{tab:ble_adv_packet}, sau đó \texttt{EnvAnalyzer.kt} tính thêm độ cao ước tính (m) và điểm sương ($^\circ$C) theo công thức Magnus. Với các board cảm biến của nhóm, ứng dụng quản lý theo danh sách địa chỉ MAC cho phép (\texttt{connectedMacs}) để theo dõi đồng thời nhiều board mà không làm dừng luồng quảng bá. Đối với thiết bị BLE thông thường khác, ứng dụng hỗ trợ kết nối và ngắt kết nối GATT thật (\texttt{BluetoothGatt}). Ngoài ra, điện thoại cũng có thể phát quảng bá định danh riêng bằng cách tách thành hai gói: gói chính phát mã \texttt{0xFFFE} kèm 4 byte \texttt{Phone\_ID} và 1 byte trạng thái, còn gói Scan Response phát tên điện thoại để tránh vượt quá giới hạn 31 byte.
+
+Giao diện người dùng được chia thành 4 tab chức năng:
+\begin{enumerate}
+  \item \textbf{Tab Home:} Hiển thị đồng hồ bán nguyệt \texttt{ArcGauge} cho AHT20, thẻ thông số BMP280 (áp suất, độ cao, $\Delta T$, điểm sương), rung cảnh báo quá nhiệt (\texttt{cooldown = 10 s}), công tắc chạy nền (Foreground Service) và chế độ giả lập 3 node.
+  \item \textbf{Tab Charts:} Vẽ đồ thị trượt ngang 60 mẫu gần nhất bằng \texttt{MPAndroidChart} cùng thống kê Min, Mean, Max và độ lệch chuẩn (StdDev) theo phiên đo.
+  \item \textbf{Tab Radar:} Liệt kê toàn bộ thiết bị BLE xung quanh kèm cường độ RSSI, chuỗi HEX và thao tác kết nối/ngắt kết nối.
+  \item \textbf{Tab Database:} Lưu trữ cục bộ bằng Room SQLite (phiên bản 3, bảng \texttt{sensor\_records} gồm 12 cột từ mã phiên, dấu thời gian, MAC, RSSI đến các giá trị cảm biến), hỗ trợ lọc theo thiết bị và xuất tệp \texttt{.csv} (UTF-8 BOM) chia sẻ qua \texttt{FileProvider}.
+\end{enumerate}
+
+\begin{lstlisting}[style=javastyle]
+// PacketParser.kt & EnvAnalyzer.kt: Giải mã 8B Little-Endian và tính Điểm sương Magnus
+val buf = ByteBuffer.wrap(payload, 0, 8).order(ByteOrder.LITTLE_ENDIAN)
+val ahtTempC    = buf.short.toInt() / 100.0f              // int16_t
+val ahtHumPct   = (buf.short.toInt() and 0xFFFF) / 100.0f // uint16_t
+val bmpPressHpa = (buf.short.toInt() and 0xFFFF) / 10.0f  // uint16_t
+val bmpTempC    = buf.short.toInt() / 100.0f              // int16_t
+
+fun calculateDewPointC(tempC: Float, humidityPct: Float): Float {
+    val rh = humidityPct.coerceIn(1f, 100f).toDouble()
+    val gamma = ln(rh / 100.0) + (17.625 * tempC) / (243.04 + tempC)
+    return ((243.04 * gamma) / (17.625 - gamma)).toFloat()
+}
+\end{lstlisting}

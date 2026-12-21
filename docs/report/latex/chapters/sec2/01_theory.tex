@@ -1,0 +1,18 @@
+% =============================================================================
+% II.1. CƠ SỞ LÝ THUYẾT BLE-MESH (PROVISIONER, CLIENT, SERVER)
+% =============================================================================
+\subsection{Cơ sở lý thuyết}
+
+Mạng Bluetooth Low Energy Mesh (BLE-Mesh) vận hành theo mô hình truyền thông \textit{many-to-many} (Publish/Subscribe) với hai lớp khóa bảo mật mặc định là khóa mạng NetKey (16 byte) và khóa ứng dụng AppKey (16 byte). Trong đồ án, mạng được xây dựng gồm ba vai trò chính là Provisioner, Client và Server.
+
+\subsubsection{Provisioner}
+
+Provisioner là nút quản trị chịu trách nhiệm quét các gói \textit{unprovisioned beacon} (chứa UUID 16 byte) từ thiết bị mới, sau đó cấp phát địa chỉ đơn hướng (\textit{Unicast Address}), NetKey và AppKey qua kênh PB-ADV hoặc PB-GATT. Sau khi thiết bị gia nhập mạng, Provisioner truy vấn bảng mô tả phần tử DCD (\textit{Device Composition Data}) để nạp khóa ứng dụng, gán khóa cho Vendor Model và cấu hình địa chỉ nhóm Publish/Subscribe giúp định tuyến dữ liệu qua Relay Node.
+
+\subsubsection{Client}
+
+Node Client là thiết bị biên đảm nhận việc đọc cảm biến, xử lý dữ liệu cục bộ và phát bản tin lên mạng Mesh. Trên EFR32xG21, chương trình Client hoạt động hướng sự kiện không chặn CPU bằng \texttt{app\_timer}. Trước khi Publish dữ liệu tới địa chỉ nhóm \texttt{0xC002}, Client có thể chạy lọc số DSP, nén gói tin để giảm số phân đoạn truyền vô tuyến và mã hóa dữ liệu đầu cuối.
+
+\subsubsection{Server}
+
+Node Server đăng ký lắng nghe (\textit{Subscribe}) địa chỉ nhóm \texttt{0xC002} và đóng vai trò cổng giao tiếp trung tâm giữa mạng BLE-Mesh với máy tính. Server thực hiện kiểm tra chống phát lại, giải mã, giải nén khôi phục dữ liệu cảm biến rồi gửi khung bản tin có XOR checksum qua UART VCOM lên PC. Ở chiều ngược lại, Server nhận lệnh cấu hình từ PC và Publish xuống địa chỉ nhóm \texttt{0xC001} cho các node Client.

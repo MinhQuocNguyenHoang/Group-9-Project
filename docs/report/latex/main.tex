@@ -1,0 +1,47 @@
+% =============================================================================
+% MAIN.TEX - BÁO CÁO ĐỒ ÁN MÔN HỌC (PHIÊN BẢN CHUẨN KỸ THUẬT - PHƯƠNG ÁN 3)
+% Môn: Thực hành Giao tiếp máy tính và Thu nhận dữ liệu
+% Lớp: 23DTV_CLC2 - Nhóm: 09
+% =============================================================================
+
+\documentclass[12pt,a4paper]{article}
+
+\input{preamble}
+
+\begin{document}
+
+% --- TRANG BÌA & PHIẾU ĐÁNH GIÁ ---
+\input{frontmatter/cover}
+\input{frontmatter/evaluation_sheet}
+
+% --- MỤC LỤC, DANH MỤC HÌNH VẼ & BẢNG BIỂU ---
+\clearpage
+\setcounter{page}{3}
+{\setstretch{1.08}\tableofcontents}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{DANH MỤC HÌNH VẼ}
+{\setstretch{1.12}\listoffigures}
+
+\vspace{0.6cm}
+\phantomsection
+\addcontentsline{toc}{section}{DANH MỤC BẢNG BIỂU}
+{\setstretch{1.12}\listoftables}
+
+% --- PHÂN CHIA NHIỆM VỤ & GIỚI THIỆU ---
+\input{frontmatter/task_allocation}
+\input{frontmatter/introduction}
+
+% --- NỘI DUNG CHÍNH ---
+\majorheading{NỘI DUNG CHÍNH}
+
+\input{chapters/sec1_temp_humidity}
+\input{chapters/sec2_ble_mesh}
+\input{chapters/sec3_evaluation_debug}
+
+% --- KẾT LUẬN & TÀI LIỆU THAM KHẢO ---
+\input{backmatter/conclusion}
+\input{backmatter/references}
+
+\end{document}

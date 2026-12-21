@@ -1,0 +1,137 @@
+% =============================================================================
+% HÌNH 6 & HÌNH 7: BIỂU ĐỒ ĐÁNH GIÁ THỰC NGHIỆM PGFPLOTS TỪ DỮ LIỆU CSV THẬT
+% Nguồn số liệu: app_pc/sample_data/mesh_sensor_data.csv (5.666 mẫu)
+%                và mesh_eval_report.csv (891 bản ghi trên 5 phiên đo)
+% =============================================================================
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  % --- Biểu đồ 6a: Kích thước gói tin (Byte) & số Segment ---
+  \begin{axis}[
+    name=plotA,
+    ybar,
+    width=0.47\textwidth,
+    height=5.2cm,
+    bar width=14pt,
+    ylabel={Kích thước gói tin (Byte)},
+    ymin=0, ymax=23,
+    symbolic x coords={NONE+AES, BITPACK+AES, DELTA+AES, DELTA+Plain},
+    xtick=data,
+    x tick label style={font=\scriptsize, rotate=15, anchor=east},
+    yticklabel style={font=\scriptsize},
+    ylabel style={font=\footnotesize},
+    title={\footnotesize\textbf{(a) Kích thước tải truyền theo chế độ}},
+    ymajorgrids=true,
+    grid style=dashed,
+    nodes near coords,
+    nodes near coords style={font=\scriptsize\bfseries},
+    every node near coord/.append style={yshift=1pt}
+  ]
+    \addplot[fill=hcmusblue!75, draw=hcmusnavy] coordinates {
+      (NONE+AES, 19.0)
+      (BITPACK+AES, 10.0)
+      (DELTA+AES, 8.21)
+      (DELTA+Plain, 4.39)
+    };
+  \end{axis}
+
+  % --- Biểu đồ 6b: Thời gian giải mã trung bình (us) ---
+  \begin{axis}[
+    at={(plotA.east)}, anchor=west, xshift=1.55cm,
+    ybar,
+    width=0.45\textwidth,
+    height=5.2cm,
+    bar width=16pt,
+    ylabel={Thời gian giải mã ($\mu$s)},
+    ymin=0, ymax=680,
+    symbolic x coords={DELTA+Plain, BITPACK+AES, DELTA+AES},
+    xtick=data,
+    x tick label style={font=\scriptsize, rotate=15, anchor=east},
+    yticklabel style={font=\scriptsize},
+    ylabel style={font=\footnotesize},
+    title={\footnotesize\textbf{(b) Chi phí giải mã đo bằng DWT}},
+    ymajorgrids=true,
+    grid style=dashed,
+    nodes near coords,
+    nodes near coords style={font=\scriptsize\bfseries},
+    every node near coord/.append style={yshift=1pt}
+  ]
+    \addplot[fill=emeraldaccent!70, draw=emeraldaccent] coordinates {
+      (DELTA+Plain, 26.6)
+      (BITPACK+AES, 561.3)
+      (DELTA+AES, 566.8)
+    };
+  \end{axis}
+\end{tikzpicture}
+\caption{So sánh thực nghiệm kích thước gói tin (a) và thời gian giải mã đo bằng bộ đếm chu kỳ phần cứng DWT (b) trên 5.666 mẫu dữ liệu.}
+\label{fig:eval_comp_sec}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  % --- Biểu đồ 7a: Năng lượng/gói (uJ) và Độ trễ trung bình (ms) qua 5 phiên ---
+  \begin{axis}[
+    name=plotC,
+    ybar,
+    width=0.47\textwidth,
+    height=5.2cm,
+    bar width=12pt,
+    ylabel={Năng lượng mỗi gói ($\mu$J/pkt)},
+    ymin=0, ymax=1050,
+    symbolic x coords={P1, P2, P3, P4, P5},
+    xtick=data,
+    xticklabels={P1 (0x2003), P2 (0x2003), P3 (0x2003), P4 (0x2003), P5 (0x2002)},
+    x tick label style={font=\scriptsize, rotate=18, anchor=east},
+    yticklabel style={font=\scriptsize},
+    ylabel style={font=\footnotesize},
+    title={\footnotesize\textbf{(a) Năng lượng hoạt động trên mỗi gói}},
+    ymajorgrids=true,
+    grid style=dashed,
+    nodes near coords,
+    nodes near coords style={font=\scriptsize\bfseries}
+  ]
+    \addplot[fill=amberaccent!70, draw=amberaccent] coordinates {
+      (P1, 770)
+      (P2, 784)
+      (P3, 762)
+      (P4, 827)
+      (P5, 872)
+    };
+  \end{axis}
+
+  % --- Biểu đồ 7b: Độ trễ trung bình (ms) & PLR (%) ---
+  \begin{axis}[
+    at={(plotC.east)}, anchor=west, xshift=1.55cm,
+    ybar,
+    width=0.45\textwidth,
+    height=5.2cm,
+    bar width=9pt,
+    ylabel={Độ trễ (ms) / PLR $\times 10$ (\%)},
+    ymin=0, ymax=110,
+    symbolic x coords={P1, P2, P3, P4, P5},
+    xtick=data,
+    xticklabels={P1, P2, P3, P4, P5},
+    x tick label style={font=\scriptsize},
+    yticklabel style={font=\scriptsize},
+    ylabel style={font=\footnotesize},
+    title={\footnotesize\textbf{(b) Độ trễ RTT/2 (ms) \& PLR ($\times 10$\%)}},
+    ymajorgrids=true,
+    grid style=dashed,
+    legend style={at={(0.5,-0.24)}, anchor=north, legend columns=2, font=\scriptsize, draw=none},
+    nodes near coords,
+    nodes near coords style={font=\tiny\bfseries}
+  ]
+    \addplot[fill=tealaccent!75, draw=tealaccent] coordinates {
+      (P1, 85) (P2, 83) (P3, 84) (P4, 82) (P5, 86)
+    };
+    \addplot[fill=roseaccent!70, draw=roseaccent] coordinates {
+      (P1, 32.0) (P2, 28.5) (P3, 56.4) (P4, 33.6) (P5, 19.8)
+    };
+    \legend{Delay TB (ms), PLR $\times 10$ (\%)}
+  \end{axis}
+\end{tikzpicture}
+\caption{Kết quả đánh giá năng lượng mỗi gói (a), độ trễ một chiều ước lượng RTT/2 và tỷ lệ mất gói PLR (b) qua 5 phiên đo thực nghiệm (6.195 gói tin).}
+\label{fig:eval_sessions}
+\end{figure}

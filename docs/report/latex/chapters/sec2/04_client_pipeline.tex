@@ -1,0 +1,51 @@
+% =============================================================================
+% II.3.b. CHƯƠNG TRÌNH CLIENT: DSP, NÉN DỮ LIỆU, AES-128-CCM & NĂNG LƯỢNG
+% =============================================================================
+\subsubsection{Chương trình Client: Xử lý số, nén thích nghi và bảo mật đầu cuối}
+
+Node Client BLE-Mesh (\texttt{cau3/btmesh\_client/}) được tách thành các mô-đun chức năng riêng gồm đọc cảm biến AHT20 (\texttt{i2c\_bus.c}, \texttt{aht20.c}), lọc số (\texttt{mesh\_dsp.c}), nén gói tin (\texttt{mesh\_codec.c}), mã hóa (\texttt{mesh\_crypto.c}) và ước lượng năng lượng (\texttt{mesh\_energy.c}). Chuỗi xử lý đầu cuối từ Client sang Server được trình bày trong Hình~\ref{fig:cau3_pipeline}.
+
+\input{diagrams/fig_cau3_pipeline}
+
+\noindent\textbf{1. Xử lý dữ liệu số tại biên (\texttt{mesh\_dsp.c}):}
+
+Dữ liệu nhiệt độ và độ ẩm đọc từ AHT20 được đưa qua bộ lọc số hỗ trợ 4 chế độ chuyển đổi nóng từ PC (\texttt{RAW}, \texttt{Moving Average} $N = 5$, \texttt{EMA} $\alpha = 0{,}30$ và \texttt{Median} $N = 3$). Bên cạnh việc giảm nhiễu dao động, tín hiệu sau lọc ít nhảy đột ngột hơn nên giúp giữ độ lệch nhỏ khi nén Delta ở bước kế tiếp.
+
+\noindent\textbf{2. Nén dữ liệu thích nghi 3 chế độ (\texttt{mesh\_codec.c}):}
+
+Trong chuẩn BLE-Mesh, một gói Vendor Model không phân đoạn (\textit{unsegmented}) có tối đa 15 byte Access Payload. Sau khi trừ 3 byte Vendor Opcode và 4 byte TransMIC, phần dữ liệu ứng dụng chỉ còn tối đa \textbf{8 byte}. Nếu vượt ngưỡng này, tầng vận chuyển phải chia gói thành 2--3 phân đoạn SAR kèm Block ACK, làm tăng thời gian phát sóng và xác suất mất gói. Vì vậy, nhóm cài đặt 3 chế độ nén để so sánh như ở Bảng~\ref{tab:mesh_compression}.
+
+\begin{table}[H]
+\centering
+\caption{So sánh 3 chế độ nén payload trên mạng BLE-Mesh trong \texttt{mesh\_codec.c/.h}.}
+\label{tab:mesh_compression}
+\renewcommand{\arraystretch}{1.18}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}lccccX@{}}
+\toprule
+\textbf{Chế độ nén} & \textbf{Plain} & \textbf{AES-CCM} & \textbf{Segments} & \textbf{Tiết kiệm} & \textbf{Cơ chế mã hóa \& Đặc điểm} \\
+\midrule
+\texttt{NONE} (0)    & 15 B & 19 B & 2--3 seg & 0\% (gốc) & 3 trường 32-bit đầy đủ (\texttt{float T, float H, u32 uptime}) \\
+\texttt{BITPACK} (1) & 6 B  & 10 B & 1--2 seg & 47,4\%    & Lượng tử hóa 12-bit bước $0{,}05\,^\circ\text{C}$ / $0{,}05\,\%\text{RH}$ vào 3 B \\
+\texttt{DELTA} (2)   & 4 B  & \textbf{8 B} & \textbf{1 seg} & \textbf{57,9\%*} & Mã hóa sai phân có dấu 6-bit ($\Delta T, \Delta H$ trong 2 B); tự chèn Keyframe mỗi 10 gói \\
+\bottomrule
+\end{tabularx}
+\\[3pt]
+{\scriptsize\textit{*Khi tính cả Keyframe 10 B chèn định kỳ mỗi 10 gói (\texttt{MESH\_DELTA\_KEYFRAME\_INTERVAL = 10}), kích thước trung bình đạt $\approx 8{,}2\text{ B}$ (tiết kiệm $\approx 56{,}8\%$ so với 19 B gốc) và $\approx 90\%$ gói tin truyền gọn trong 1 segment duy nhất.}}
+\end{table}
+
+\noindent\textbf{3. Bảo mật đầu cuối AES-128-CCM và Anti-Replay (\texttt{mesh\_crypto.c}):}
+
+Ngoài lớp bảo mật sẵn có của ngăn xếp BLE-Mesh (NetKey/AppKey), nhóm bổ sung lớp mã hóa đầu cuối ở tầng ứng dụng theo chuẩn \textbf{AES-128-CCM} (RFC 3610) với khóa 128-bit và thẻ xác thực MIC 32-bit ($M = 4$ byte). Mô-đun sử dụng tăng tốc phần cứng PSA Crypto trên EFR32MG21 kèm bản phần mềm dự phòng (không cấp phát heap và so sánh MIC hằng thời gian).
+
+Mỗi gói tin tạo một Nonce duy nhất dài 13 byte ($L = 2$) từ địa chỉ nguồn \texttt{src\_addr}, số thứ tự 16-bit \texttt{seq\_num} và byte tiêu đề \texttt{hdr\_byte} (đưa vào vùng AAD để bảo vệ toàn vẹn). Ở phía thu, cơ chế chống phát lại dùng cửa sổ trượt 32 gói (\texttt{uint32\_t window\_mask}): hàm \texttt{mesh\_replay\_check()} chỉ kiểm tra trước mà chưa thay đổi trạng thái, còn hàm \texttt{mesh\_replay\_commit()} chỉ được gọi sau khi xác thực thẻ MIC hợp lệ nhằm tránh việc gói giả mạo làm dịch sai cửa sổ.
+
+\noindent\textbf{4. Mô hình ước lượng năng lượng (\texttt{mesh\_energy.c}):}
+
+Mô-đun \texttt{mesh\_energy.c} ước lượng năng lượng tiêu thụ dựa trên các thông số dòng danh định trong datasheet EFR32MG21A020F1024IM32 tại $V_{\text{DD}} = 3{,}3\text{ V}$ (CPU EM0 @ 38,4 MHz: $3{,}80\text{ mA}$; Radio TX $+10\text{ dBm}$: $18{,}50\text{ mA}$; Radio RX: $8{,}80\text{ mA}$; EM2 Deep Sleep: $4{,}5\,\mu\text{A}$; cảm biến AHT20 khi đo 80 ms: $0{,}98\text{ mA}$). Năng lượng chủ động cho mỗi gói tin được tính bằng tổng ba thành phần:
+\begin{equation}
+  E_{\text{pkt}} = E_{\text{CPU}} + E_{\text{sensor}} + E_{\text{TX}}
+  = P_{\text{CPU}} t_{\text{CPU}} + P_{\text{AHT}} t_{\text{meas}}
+  + N_{\text{seg}} N_{\text{rep}} P_{\text{TX}} t_{\text{seg}} + (N_{\text{seg}} - 1) P_{\text{RX}} t_{\text{SAR}}
+\end{equation}
+Cứ mỗi 5 gói cảm biến, Client đóng gói báo cáo tổng hợp \texttt{OPCODE\_EVAL\_REPORT} (20 byte) gửi về Server để ghi nhận lên máy tính.

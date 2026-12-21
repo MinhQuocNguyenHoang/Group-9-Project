@@ -1,0 +1,24 @@
+% =============================================================================
+% I.1. CƠ SỞ LÝ THUYẾT (I2C, SPI, BLE)
+% =============================================================================
+\subsection{Cơ sở lý thuyết}
+
+\subsubsection{Giao tiếp \texorpdfstring{\iic}{I2C}}
+
+\iic\ (\textit{Inter-Integrated Circuit}) là chuẩn giao tiếp nối tiếp đồng bộ, bán song công (\textit{half-duplex}), hỗ trợ nhiều thiết bị trên cùng một bus chỉ với hai đường dây tín hiệu là SCL (xung nhịp do Master tạo ra) và SDA (dữ liệu hai chiều). Do cả hai đường đều hoạt động ở dạng cực máng hở (\textit{open-drain}), bus cần điện trở kéo lên nguồn 3,3 V để giữ mức logic cao khi rỗi. Một phiên truyền bắt đầu bằng điều kiện START (SDA kéo từ cao xuống thấp khi SCL ở mức cao), tiếp theo là 7 bit địa chỉ Slave kèm 1 bit R/W, cơ chế xác nhận ACK/NACK ở xung clock thứ 9 sau mỗi byte và kết thúc bằng điều kiện STOP.
+
+Trong đồ án, EFR32xG21 sử dụng ngoại vi \texttt{I2C0} (chân \texttt{PB00} làm SCL, \texttt{PB01} làm SDA, tốc độ chuẩn 100 kHz) để đọc nhiệt độ và độ ẩm từ cảm biến AHT20 ở địa chỉ \texttt{0x38}. Quá trình đo được tách thành bước kích hoạt đo (trigger) và bước đọc kết quả (fetch) sau 85 ms nhằm không làm chặn vòng lặp của ngăn xếp BLE.
+
+\subsubsection{Giao tiếp SPI}
+
+SPI (\textit{Serial Peripheral Interface}) là chuẩn nối tiếp đồng bộ, song công toàn phần (\textit{full-duplex}) theo mô hình một Master và nhiều Slave. Một bus SPI 4 dây gồm SCLK (xung nhịp), MOSI (Master truyền sang Slave), MISO (Slave truyền về Master) và chân chọn chip CS/CSB riêng cho từng thiết bị. Dựa vào cực tính xung nhịp (CPOL) và pha lấy mẫu (CPHA), SPI có 4 chế độ từ Mode 0 đến Mode 3, yêu cầu Master và Slave phải cấu hình đồng bộ với nhau. So với \iic, SPI đạt tốc độ truyền cao hơn và không tốn chu kỳ gửi địa chỉ, nhưng cần nhiều chân GPIO hơn khi gắn nhiều Slave.
+
+Trong hệ thống, ngoại vi \texttt{USART2} được cấu hình ở chế độ SPI 4 dây (\texttt{PC00} -- MOSI, \texttt{PC01} -- MISO, \texttt{PC02} -- SCLK) để dùng chung cho cảm biến áp suất BMP280 (\texttt{CSB = PD02}, tích cực mức thấp, Mode 3 ở 500 kHz) và màn hình Memory LCD 128$\times$128 trên mainboard BRD4001A (\texttt{SCS = PC03}, tích cực mức cao, Mode 0 ở 1 MHz).
+
+\subsubsection{Bluetooth Low Energy (BLE)}
+
+Bluetooth Low Energy (BLE) hoạt động ở băng tần 2,4 GHz ISM và chia thành 40 kênh rộng 2 MHz. Trong đó, 3 kênh 37, 38, 39 được dùng riêng cho quảng bá và đặt tránh các kênh Wi-Fi phổ biến (1, 6, 11) để hạn chế nhiễu; 37 kênh còn lại (0--36) phục vụ trao đổi dữ liệu sau khi thiết lập kết nối với kỹ thuật nhảy tần AFH.
+
+BLE có hai cơ chế truyền thông thường dùng là quảng bá không kết nối (\textit{Advertising}) và kết nối hai chiều (\textit{GATT}). Ở chế độ Advertising, thiết bị phát định kỳ các gói tin tối đa 31 byte theo từng phần tử AD Structure (như Flags \texttt{0x01}, Complete Local Name \texttt{0x09} và Manufacturer Specific Data \texttt{0xFF}), phù hợp cho mô hình phát một--nhiều và tiết kiệm năng lượng vì không cần duy trì liên kết. Trong khi đó, GATT tổ chức dữ liệu theo Service/Characteristic cho phép truyền hai chiều dung lượng lớn hơn nhưng bị giới hạn số thiết bị kết nối đồng thời.
+
+Trong Câu 1, EFR32xG21 sử dụng chế độ Legacy Advertising để phát 8 byte dữ liệu cảm biến dạng Little-Endian trong trường Manufacturer Specific Data (\texttt{Company ID = 0x02FF}) kèm tên thiết bị \texttt{Nhom9\_Node3} trên cả 3 kênh 37--39. Chu kỳ phát mặc định là 100 ms và có thể thay đổi từ PC trong dải 20--10.240 ms để ứng dụng Android \texttt{BleEnvMonitor} thu nhận trực tiếp.

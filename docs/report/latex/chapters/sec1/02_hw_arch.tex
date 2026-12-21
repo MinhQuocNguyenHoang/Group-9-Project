@@ -1,0 +1,46 @@
+% =============================================================================
+% I.2. KIẾN TRÚC HỆ THỐNG & SƠ ĐỒ KẾT NỐI PHẦN CỨNG (CÂU 1)
+% =============================================================================
+\subsection{Kiến trúc hệ thống và kết nối phần cứng}
+
+Hệ thống Câu 1 được tổ chức theo mô hình phân lớp từ tầng giao tiếp phần cứng (HAL) lên tầng driver cảm biến, tầng lọc số DSP, các dịch vụ hiển thị/truyền thông và tầng ứng dụng. Hai cảm biến AHT20 và BMP280 được bố trí trên hai chuẩn giao tiếp tách biệt (\iic\ và SPI) nhằm tránh xung đột phần cứng và giữ hệ thống ổn định khi thu thập dữ liệu liên tục. Sơ đồ khối tổng thể được minh họa trong Hình~\ref{fig:cau1_block}.
+
+\input{diagrams/fig_cau1_block}
+
+Về mặt đấu nối, cả hai module cảm biến đều lấy nguồn chung 3,3 V và mass (GND) từ hàng chân 20-pin EXP Header trên mainboard BRD4001A. Hình~\ref{fig:cau1_wiring} trình bày sơ đồ khối tuyến tín hiệu giữa EFR32xG21 với các cảm biến và ngoại vi trên bo mạch, kèm chi tiết từng chân trong Bảng~\ref{tab:pinout_cau1}.
+
+\input{diagrams/fig_cau1_wiring}
+
+\begin{table}[H]
+\centering
+\caption{Bảng ánh xạ chân phần cứng trên bộ kit BRD4001A + BRD4180B (EFR32xG21).}
+\label{tab:pinout_cau1}
+\renewcommand{\arraystretch}{1.18}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}llllX@{}}
+\toprule
+\textbf{Ngoại vi / Thiết bị} & \textbf{Tín hiệu} & \textbf{Chân MCU} & \textbf{Vị trí Kit} & \textbf{Chức năng \& Ghi chú kỹ thuật} \\
+\midrule
+Nguồn chung & 3V3 / GND & VDD / GND & EXP\_20 / EXP\_1 & Nguồn 3,3 V và mass chung cho cảm biến \\
+\addlinespace[2pt]
+\multirow{2}{*}{AHT20 (\iic\ -- I2C0)}
+  & SCL & \texttt{PB00} & EXP\_7 & Xung clock \iic\ 100 kHz, Open-Drain + Pull-up \\
+  & SDA & \texttt{PB01} & EXP\_9 & Dữ liệu \iic\ (địa chỉ \texttt{0x38}), tắt ngắt EXTI BTN \\
+\addlinespace[2pt]
+\multirow{4}{*}{BMP280 (SPI -- USART2)}
+  & MOSI (SDI) & \texttt{PC00} & EXP\_4 & Master $\rightarrow$ Slave (dùng chung bus với LCD) \\
+  & MISO (SDO) & \texttt{PC01} & EXP\_6 & Slave $\rightarrow$ Master (luôn định tuyến \texttt{RXROUTE}) \\
+  & SCLK (SCK) & \texttt{PC02} & EXP\_8 & Xung clock SPI (Mode 3 @ 500 kHz cho BMP280) \\
+  & CSB & \texttt{PD02} & EXP\_11 & Chọn chip BMP280, tích cực mức thấp (Active Low) \\
+\addlinespace[2pt]
+\multirow{2}{*}{Memory LCD 128$\times$128}
+  & SCS & \texttt{PC03} & Mainboard & Chọn màn hình LCD, tích cực mức cao (Mode 0) \\
+  & DISP\_EN & \texttt{PD04} & Mainboard & Bật cấp nguồn/quyền điều khiển LCD (mức cao) \\
+\addlinespace[2pt]
+LED cảnh báo & LED1 & \texttt{PD03} & Mainboard & Báo động quá nhiệt khi $T_{\text{AHT20}} \ge T_{\text{thresh}}$ \\
+Giao tiếp PC & UART VCOM & USB J-Link & USB Mainboard & Truyền nhận 2 chiều 115200 bps, 8N1 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Việc kết hợp AHT20 (\iic) và BMP280 (SPI) cho phép hệ thống đo đồng thời nhiệt độ, độ ẩm, áp suất khí quyển, đồng thời đối chiếu chéo giá trị nhiệt độ giữa hai cảm biến ($\Delta T$). Do màn hình Memory LCD tích hợp sẵn trên BRD4001A sử dụng cặp chân \texttt{PC00/PC02} ở SPI Mode 0 (\texttt{SCS = PC03} tích cực cao), trong khi BMP280 chạy Mode 3 (\texttt{CSB = PD02} tích cực thấp), lớp HAL \texttt{spi\_bus.c} phải cô lập hai chân chọn chip và lưu lại thanh ghi \texttt{USART2->CTRL} trước mỗi lần truy cập BMP280 để tránh gây nhiễu khung hình LCD.

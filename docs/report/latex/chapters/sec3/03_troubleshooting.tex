@@ -1,0 +1,33 @@
+% =============================================================================
+% III.3. TỔNG HỢP LỖI KỸ THUẬT GẶP PHẢI VÀ HƯỚNG KHẮC PHỤC
+% =============================================================================
+\subsection{Tổng hợp lỗi kỹ thuật gặp phải và hướng khắc phục}
+
+Trong quá trình làm mạch, viết firmware và kết nối ứng dụng, nhóm ghi nhận và khắc phục một số lỗi phát sinh khi tích hợp trên EFR32xG21, Android và BLE-Mesh. Bảng~\ref{tab:troubleshooting} tổng hợp các vấn đề gặp phải cùng hướng xử lý đã áp dụng trong mã nguồn.
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp các lỗi kỹ thuật thực tế gặp phải trong đồ án và giải pháp khắc phục.}
+\label{tab:troubleshooting}
+\renewcommand{\arraystretch}{1.22}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}cp{3.1cm}p{5.2cm}X@{}}
+\toprule
+\textbf{STT} & \textbf{Vấn đề / Lỗi gặp phải} & \textbf{Nguyên nhân kỹ thuật} & \textbf{Giải pháp đã hiện thực trong code} \\
+\midrule
+1 & Hệ thống chậm/treo khi truyền \iic\ trên \texttt{PB00/PB01} & Project mẫu \texttt{bt\_soc\_empty} gắn ngắt ngoài EXTI của nút nhấn BTN0/BTN1 trùng đúng chân PB00/PB01. & Chủ động gọi \texttt{GPIO\_IntDisable()} và \texttt{GPIO\_IntClear()} trên PB00/PB01 ngay đầu \texttt{i2c\_bus\_init()}. \\
+\addlinespace[3pt]
+2 & Bus \iic\ bị treo kẹt ở mức thấp sau khi nạp/reset MCU & AHT20 bị gián đoạn giữa phiên đọc nên tiếp tục kéo giữ đường SDA ở mức 0. & Cài đặt cơ chế \iic\ Bus Recovery: chuyển SCL sang Push-Pull phát 9 xung clock 100 kHz giải phóng slave trước khi bật I2C0. \\
+\addlinespace[3pt]
+3 & Xung đột màn hình LCD và BMP280 trên bus SPI & Memory LCD dùng \texttt{USART2} ở SPI Mode 0 (\texttt{SCS=PC03} Active High) chỉ có TX, còn BMP280 dùng Mode 3 (\texttt{CSB=PD02} Active Low) cần cả RX. & Định tuyến cố định \texttt{RXROUTE} cho \texttt{PC01}; trong \texttt{spi\_bus\_select\_bmp280()} giữ \texttt{PC03=0}, lưu \texttt{USART2->CTRL}, chuyển Mode 3, xả RX FIFO rồi khôi phục Mode 0 khi bỏ chọn. \\
+\addlinespace[3pt]
+4 & Đọc sai \texttt{CHIP\_ID} BMP280 ở lần đầu sau cấp nguồn & Cạnh xuống CSB đầu tiên mới chuyển BMP280 sang giao tiếp SPI; lỗi dây/nhiễu dễ sinh mẫu \texttt{0x80000}/\texttt{0xFFFFF}. & Đọc lại \texttt{CHIP\_ID} lần 2 sau 2 ms; kiểm tra nóng \texttt{CHIP\_ID}, lọc mẫu lỗi và kiểm tra biên vật lý 300--1100 hPa trước khi xuất dữ liệu. \\
+\addlinespace[3pt]
+5 & Android tự ngắt quét BLE hoặc báo lỗi $> 31$ B khi phát & Android giới hạn thời gian quét liên tục và giới hạn gọi \texttt{startScan} $> 5$ lần/30 s; gói Adv kèm tên thiết bị vượt 31 byte. & Dùng chu kỳ quét an toàn 4 phút / nghỉ 5 giây + cờ \texttt{neverForLocation}; tách gói quảng bá điện thoại thành Primary Data (\texttt{0xFFFE}) và Scan Response (tên). \\
+\addlinespace[3pt]
+6 & Trôi giá trị giải nén \texttt{DELTA} khi mất gói vô tuyến & Gói \texttt{DELTA} mã hóa độ lệch tương đối so với gói gốc; nếu gói gốc bị mất trên không gian vô tuyến thì Server không khôi phục được. & Chèn định kỳ Keyframe 10 B mỗi 10 gói và để Server trả cờ \texttt{EVAL\_ACK\_NEED\_KEYFRAME} yêu cầu Client phát lại Keyframe ngay lập tức. \\
+\addlinespace[3pt]
+7 & Nguy cơ tấn công làm sai lệch cửa sổ Anti-Replay & Nếu cập nhật \texttt{highest\_seq} trước khi kiểm tra thẻ MIC, kẻ tấn công có thể gửi gói giả mạo \texttt{seq} lớn để chặn mọi gói hợp lệ sau đó. & Tách riêng \texttt{mesh\_replay\_check()} (chỉ đọc) và chỉ gọi \texttt{mesh\_replay\_commit()} sau khi xác thực AES-128-CCM MIC 32-bit thành công. \\
+\bottomrule
+\end{tabularx}
+\end{table}

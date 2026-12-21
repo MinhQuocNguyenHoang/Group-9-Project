@@ -1,0 +1,114 @@
+% =============================================================================
+% HÌNH 4: SƠ ĐỒ KIẾN TRÚC MẠNG BLE-MESH & ĐỊNH TUYẾN HAI CHIỀU (CÂU 3)
+% =============================================================================
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize]
+
+  % ==================== KHU VỰC 1: MẠNG BLE-MESH ====================
+  % --- Provisioner (trên-trái, tách rộng khỏi Server) ---
+  \node[warnblock, minimum width=3.8cm, minimum height=1.75cm] (prov) at (-6.5, 2.30) {%
+    \textbf{Provisioner Node}\\[1pt]
+    {\scriptsize (BRD4180B + BRD4001A)}\\
+    {\scriptsize Cấp phát PB-ADV / DCD}\\
+    {\scriptsize NetKey, AppKey, TTL=5}
+  };
+
+  % --- Cảm biến AHT20 (dưới-trái) ---
+  \node[sensorblock, fill=softgreen!60, minimum width=3.8cm, minimum height=1.40cm] (aht) at (-6.5, -2.30) {%
+    \textbf{Cảm biến AHT20}\\[1pt]
+    {\scriptsize \iic\ (\texttt{PB00}/\texttt{PB01})}\\
+    {\scriptsize Nhiệt độ \& Độ ẩm}
+  };
+
+  % --- Vendor Server Gateway (trên-giữa) ---
+  \node[mcublock, minimum width=5.4cm, minimum height=1.85cm] (server) at (0.8, 2.30) {%
+    \textbf{Vendor Server Gateway}\\[1pt]
+    {\scriptsize\normalfont Model \texttt{0x1111} | SUB \texttt{0xC002}, PUB \texttt{0xC001}}\\
+    {\scriptsize\normalfont Anti-Replay (32) + Giải mã AES-CCM}\\
+    {\scriptsize\normalfont Đo DWT $\mu$s, PLR \& Relay nội bộ}
+  };
+
+  % --- Vendor Client Node (dưới-giữa) ---
+  \node[sensorblock, minimum width=5.4cm, minimum height=1.85cm] (client) at (0.8, -2.30) {%
+    \textbf{Vendor Client Node}\\[1pt]
+    {\scriptsize Model \texttt{0x2222} | Addr \texttt{0x2002/0x2003}}\\
+    {\scriptsize DSP + Nén (NONE/BP/DELTA)}\\
+    {\scriptsize AES-128-CCM + Energy Model}
+  };
+
+  % --- Relay Node (dưới-phải bên trong khung Mesh, tách rộng khỏi Client) ---
+  \node[hwblock, minimum width=3.6cm, minimum height=1.70cm] (relay) at (7.8, -2.30) {%
+    \textbf{Relay Node}\\[1pt]
+    {\scriptsize Model \texttt{0x3333} (TTL=5)}\\
+    {\scriptsize SUB/PUB \texttt{0xC002}}\\
+    {\scriptsize Chuyển tiếp đa chặng}
+  };
+
+  % --- Khung bao mạng BLE-Mesh (tách biệt hoàn toàn khỏi PC & Cloud) ---
+  \begin{scope}[on background layer]
+    \node[draw=hcmusblue!75, dashed, thick, rounded corners=8pt, fill=softblue!25,
+          fit=(prov)(aht)(client)(relay)(server), inner xsep=15pt, inner ysep=20pt,
+          label={[font=\footnotesize\bfseries, text=hcmusnavy]above:Mạng BLE-Mesh (Vendor ID \texttt{0x1221}, NetKey + AppKey)}] (meshbox) {};
+  \end{scope}
+
+  % ==================== KHU VỰC 2: PC GATEWAY & CLOUD ====================
+  \node[hostblock, minimum width=4.0cm, minimum height=1.75cm] (pc) at (13.4, 2.30) {%
+    \textbf{Ứng dụng PC}\\[1pt]
+    {\scriptsize \texttt{mesh\_pc\_app.c} (Win32 C)}\\
+    {\scriptsize \texttt{mesh\_pc\_gui.py} (Web GUI)}\\
+    {\scriptsize Lưu CSV cục bộ}
+  };
+
+  \node[hostblock, fill=softblue, draw=hcmusnavy, minimum width=4.0cm, minimum height=1.70cm] (cloud) at (13.4, -2.30) {%
+    \textbf{Supabase Cloud}\\[1pt]
+    {\scriptsize PostgreSQL REST API}\\
+    {\scriptsize \texttt{mesh\_sensor\_readings}}\\
+    {\scriptsize \texttt{mesh\_eval\_logs}}
+  };
+
+  % ==================== KẾT NỐI TRỰC GIAO SẠCH SẼ ====================
+  % 1. Provisioning (PB-ADV + Config)
+  \draw[ctrlarrow] (prov.east) --
+    node[lbl, above=2pt]{PB-ADV}
+    node[lbl, below=2pt]{+ Config} (server.west);
+
+  \draw[ctrlarrow] (prov.south) -- ++(0,-1.15) -|
+    node[lbl, pos=0.22, above=2pt]{PB-ADV + Config} ($(client.north)+(-1.95,0)$);
+
+  \draw[ctrlarrow] (prov.north) -- ++(0,0.45) -|
+    node[lbl, pos=0.24, above=1.5pt]{PB-ADV (Cấp khóa Relay)} ($(relay.north)+(0.85,0)$);
+
+  % 2. AHT20 <-> Client
+  \draw[biarrow, draw=emeraldaccent] (aht.east) --
+    node[lbl, above=2pt]{\iic\ (100 kHz)} (client.west);
+
+  % 3. Client <-> Server trực tiếp (2 tuyến song song tách rõ)
+  \draw[->, thick, draw=roseaccent, dashed] ($(client.north)+(-0.35,0)$) --
+    node[lbl, left=3pt, yshift=10pt]{\texttt{0xC002} trực tiếp} ($(server.south)+(-0.35,0)$);
+
+  \draw[->, very thick, draw=hcmusblue] ($(server.south)+(1.05,0)$) --
+    node[lbl, right=3pt, yshift=-6pt]{\texttt{0xC001}: ACK \& CFG} ($(client.north)+(1.05,0)$);
+
+  % 4. Client -> Relay -> Server (định tuyến đa chặng 0xC002)
+  \draw[->, very thick, draw=roseaccent] (client.east) --
+    node[lbl, above=2pt]{\texttt{0xC002}}
+    node[lbl, below=2pt]{DATA / EVAL} (relay.west);
+
+  \draw[->, very thick, draw=roseaccent] ($(relay.north)+(-0.65,0)$) |-
+    node[lbl, pos=0.30, left=3pt]{Relay (\texttt{0xC002})} ($(server.east)+(0,-0.48)$);
+
+  % 5. Server <-> PC <-> Supabase Cloud (thoáng, không cắt đè khung Mesh)
+  \draw[biarrow, draw=tealaccent] ($(server.east)+(0,0.22)$) --
+    node[lbl, pos=0.32, above=2pt]{UART VCOM}
+    node[lbl, pos=0.32, below=2pt]{115200 8N1} ($(pc.west)+(0,0.22)$);
+
+  \draw[->, thick, draw=hcmusnavy] (pc.south) --
+    node[lbl, right=3pt]{HTTPS REST (Bearer)} (cloud.north);
+
+\end{tikzpicture}%
+}
+\caption{Sơ đồ kiến trúc mạng BLE-Mesh 3 vai trò, cơ chế định tuyến nhóm (\texttt{0xC002}/\texttt{0xC001}) và đồng bộ đám mây Supabase (Câu 3).}
+\label{fig:cau3_mesh_arch}
+\end{figure}

@@ -1,0 +1,44 @@
+% =============================================================================
+% II.3.c. CHƯƠNG TRÌNH SERVER GATEWAY (cau3/btmesh_server)
+% =============================================================================
+\subsubsection{Chương trình Server Gateway (\texttt{cau3/btmesh\_server})}
+
+Node Server đăng ký Vendor Model (\texttt{0x1221}/\texttt{0x1111}) với 8 mã Opcode, bật bộ đếm chu kỳ phần cứng \texttt{DWT->CYCCNT} để đo thời gian giải mã theo đơn vị $\mu$s và kích hoạt tính năng chuyển tiếp Relay (\texttt{sl\_btmesh\_test\_set\_relay(1, 2, 1)}). Để nhận dữ liệu đồng thời từ nhiều node, Server quản lý tối đa 4 phiên Client độc lập trong mảng \texttt{s\_clients[MAX\_MESH\_CLIENTS]}. Mỗi địa chỉ nguồn \texttt{src\_addr} được cấp riêng một trạng thái giải nén Delta (\texttt{delta\_st}), một cửa sổ chống phát lại 32 gói (\texttt{replay\_ctx}) và các bộ đếm thống kê PLR, bảo mật.
+
+Khi nhận được gói \texttt{OPCODE\_AHT20\_DATA}, Server đo thời gian thực thi của hàm \texttt{mesh\_codec\_decode\_sensor()} và phân nhánh xử lý theo kết quả trả về:
+\begin{itemize}
+  \item Nếu gói bị phát lại (\texttt{ERR\_REPLAY}) hoặc sai khóa/lệch bit (\texttt{ERR\_AUTH}), Server tăng bộ đếm lỗi, gửi cảnh báo \texttt{\$MESH\_SEC} lên PC và trả mã lỗi ACK về Client.
+  \item Nếu thiếu gói gốc Delta (\texttt{NEED\_KEYFRAME}), Server gửi cờ \texttt{EVAL\_ACK\_NEED\_KEYFRAME} để Client phát lại Keyframe ngay ở chu kỳ kế tiếp.
+  \item Nếu gói hợp lệ, Server gửi ngay \texttt{EVAL\_ACK\_OK} qua nhóm \texttt{0xC001} để Client tính $\text{RTT}/2$, cập nhật LED1 cảnh báo nhiệt và đẩy bản tin \texttt{\$MESH\_DATA,...*XX} lên PC.
+\end{itemize}
+
+Ở chiều từ máy tính xuống mạng Mesh, hàm \texttt{poll\_pc\_uart()} đọc các lệnh cấu hình nóng (chu kỳ, bộ lọc, nén, bảo mật, ngưỡng nhiệt) và lệnh giả lập tấn công (\texttt{TEST:TAMPER}, \texttt{TEST:REPLAY}, \texttt{TEST:BADKEY}), sau đó đóng gói thành khung 5 byte \texttt{OPCODE\_REMOTE\_CFG} Publish xuống nhóm \texttt{0xC001}.
+
+\begin{lstlisting}[style=cstylebase]
+// cau3/btmesh_server/app.c: Đo DWT, chặn tấn công Replay/Auth và phản hồi ACK đo RTT/2
+case OPCODE_AHT20_DATA: {
+  client_session_t *c = get_or_create_client(rx->source_address);
+  uint32_t cyc0 = dwt_get_cycles();
+  mesh_decode_status_t st = mesh_codec_decode_sensor(&c->delta_st, &c->replay_ctx,
+      rx->source_address, rx->payload.data, rx->payload.len, &frame);
+  c->last_decrypt_us = (uint16_t)dwt_cycles_to_us(dwt_get_cycles() - cyc0);
+
+  if (st == MESH_DECODE_ERR_REPLAY) {
+    c->sec_replay_drop++;
+    send_uart_framed("MESH_SEC,REPLAY_BLOCKED,%04X,%u,%lu,%lu", rx->source_address,
+                     frame.seq_num, c->sec_auth_fail, c->sec_replay_drop);
+    send_eval_ack(frame.seq_num, EVAL_ACK_REPLAY_DROP); break;
+  }
+  if (st == MESH_DECODE_ERR_AUTH) {
+    c->sec_auth_fail++;
+    send_uart_framed("MESH_SEC,AUTH_FAIL,%04X,%u,%lu,%lu", rx->source_address,
+                     frame.seq_num, c->sec_auth_fail, c->sec_replay_drop);
+    send_eval_ack(frame.seq_num, EVAL_ACK_AUTH_FAIL); break;
+  }
+  if (st == MESH_DECODE_NEED_KEYFRAME) { send_eval_ack(frame.seq_num, EVAL_ACK_NEED_KEYFRAME); break; }
+  send_eval_ack(frame.seq_num, EVAL_ACK_OK);
+  calc_client_plr(c, &lost, &plr, &save);
+  send_uart_framed("MESH_DATA,%04X,%u,...", rx->source_address, frame.seq_num);
+  break;
+}
+\end{lstlisting}

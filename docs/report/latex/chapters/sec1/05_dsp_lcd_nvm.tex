@@ -1,0 +1,29 @@
+% =============================================================================
+% I.3.c. LỌC SỐ DSP, HIỂN THỊ LCD, CẤU HÌNH CHU KỲ & LƯU TRỮ NVM3
+% =============================================================================
+\subsubsection{Lọc số DSP, hiển thị LCD, cấu hình chu kỳ và lưu trữ NVM3}
+
+Luồng hoạt động hướng sự kiện và không chặn CPU trên EFR32xG21 được mô tả trong lưu đồ Hình~\ref{fig:cau1_flowchart}. Thay vì dùng hàm delay chờ cảm biến, hệ thống dùng bộ định thời phần mềm \texttt{app\_timer} để tách pha kích hoạt đo và pha đọc dữ liệu, nhờ đó vẫn nhận được lệnh UART và duy trì quảng bá BLE liên tục.
+
+\input{diagrams/fig_cau1_flowchart}
+
+Sau khi đọc giá trị thô từ AHT20 và BMP280, dữ liệu đi qua module lọc số trong \path{cau1/middleware/sensor_filter.c}. Module hỗ trợ 4 chế độ chuyển đổi nóng từ PC: \texttt{RAW} (0 -- dữ liệu gốc), \texttt{Moving Average} $N=5$ (1 -- mặc định, làm mượt nhiễu ngẫu nhiên), \texttt{EMA} $\alpha=0{,}30$ (2 -- bám nhanh hơn khi nhiệt độ thay đổi) và \texttt{Median} $N=3$ (3 -- lọc các điểm nhiễu xung bất thường). Nếu nhiệt độ sau lọc đạt hoặc vượt ngưỡng \texttt{temp\_alert\_thresh} (mặc định $35{,}0\,^\circ\text{C}$), vi điều khiển sẽ bật LED1 trên chân \texttt{PD03} để cảnh báo.
+
+Phần hiển thị trên màn hình Memory LCD 128$\times$128 được hiện thực trong \path{cau1/services/app_lcd.c} bằng thư viện GLIB và DMD. Trước mỗi lần vẽ khung mới, chương trình giữ chân \texttt{DISP\_EN} (\texttt{PD04}) ở mức cao và kéo \texttt{CSB} của BMP280 (\texttt{PD02}) lên mức cao để tránh xung đột trên bus SPI. Màn hình hiển thị tên thiết bị BLE, số thứ tự mẫu, các giá trị cảm biến theo mặt nạ \texttt{sensor\_mask}, chu kỳ đo, chu kỳ quảng bá BLE và chế độ lọc đang dùng. Hàm \texttt{app\_lcd\_update()} được gọi cả sau mỗi chu kỳ đọc cảm biến lẫn ngay khi có lệnh cấu hình mới từ PC, nên các thay đổi về chu kỳ được cập nhật ngay lập tức lên LCD.
+
+Mọi tham số cấu hình gửi xuống từ PC đều phải qua hàm kiểm tra biên \texttt{config\_is\_valid()} trong \texttt{cau1/app.c}: chu kỳ lấy mẫu nằm trong khoảng $200\text{--}60.000\text{ ms}$, chu kỳ BLE trong khoảng $20\text{--}10.240\text{ ms}$ và ngưỡng nhiệt độ từ $-20\,^\circ\text{C}$ đến $100\,^\circ\text{C}$. Khi hợp lệ, cấu hình mới được áp dụng ngay cho timer/BLE và ghi vào khóa \texttt{0x0001} trong Flash NVM3 kèm mã nhận diện \texttt{magic = "DA26"}, \texttt{version = 2} và byte XOR checksum (tự gọi \texttt{nvm3\_repack()} khi bộ nhớ đầy) để khôi phục lại đúng thiết lập sau khi mất nguồn.
+
+\begin{lstlisting}[style=cstylebase]
+// cau1/app.c: Cập nhật động chu kỳ đo / BLE từ UART, lưu NVM3 và vẽ lại LCD
+case PC_CMD_EVT_PERIOD_CHANGED:
+  app_config_save_nvm();
+  (void)app_timer_stop(&s_sensor_timer);
+  app_assert_status(app_timer_start(&s_sensor_timer, s_config.sample_period_ms, sensor_timer_cb, NULL, true));
+  app_lcd_update(&s_config, &s_aht_filtered, &s_bmp_filtered, s_sample_counter);
+  break;
+case PC_CMD_EVT_BLE_INT_CHANGED:
+  app_config_save_nvm();
+  if (s_adv_handle != 0xFFU) start_adv(&s_adv_data, s_adv_handle, s_config.ble_adv_interval_ms);
+  app_lcd_update(&s_config, &s_aht_filtered, &s_bmp_filtered, s_sample_counter);
+  break;
+\end{lstlisting}

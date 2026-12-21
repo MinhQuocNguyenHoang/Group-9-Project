@@ -1,0 +1,28 @@
+% =============================================================================
+% III.1. KIỂM THỬ CHỨC NĂNG VÀ ĐỘ TIN CẬY HỆ THỐNG (CÂU 1 & CÂU 3)
+% =============================================================================
+\subsection{Kiểm thử chức năng và độ tin cậy hệ thống}
+
+Nhằm đánh giá tính ổn định xuyên suốt của chuỗi \textit{Đo cảm biến $\rightarrow$ Xử lý lọc số $\rightarrow$ Hiển thị LCD $\rightarrow$ Truyền UART/BLE/Mesh $\rightarrow$ Lưu trữ CSDL}, nhóm xây dựng ma trận kiểm thử chức năng và phục hồi sự cố như trình bày trong Bảng~\ref{tab:test_matrix}.
+
+\begin{table}[H]
+\centering
+\caption{Ma trận kiểm thử chức năng, độ tin cậy và khả năng phục hồi sự cố của hệ thống.}
+\label{tab:test_matrix}
+\renewcommand{\arraystretch}{1.22}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}cp{3.3cm}p{3.9cm}Xc@{}}
+\toprule
+\textbf{Mã} & \textbf{Hạng mục kiểm thử} & \textbf{Điều kiện / Tác động} & \textbf{Kết quả quan sát và minh chứng} & \textbf{Đạt} \\
+\midrule
+T1 & Đọc đồng thời 2 cảm biến khác chuẩn & Chạy liên tục AHT20 (\iic) \& BMP280 (SPI) & Nhiệt độ AHT20 và BMP280 bám sát nhau ($\Delta T < 1{,}0\,^\circ\text{C}$), áp suất $\approx 1008\text{--}1013\text{ hPa}$, không xung đột với LCD & \checkmark \\
+T2 & Thay đổi chu kỳ nóng từ PC & Gửi \texttt{SET:PERIOD=500}, \texttt{SET:BLE\_INT=200} & MCU xác nhận \texttt{\$ACK}, cập nhật ngay trên LCD và chu kỳ gói BLE, không treo ngăn xếp Bluetooth & \checkmark \\
+T3 & Mất nguồn \& Khôi phục NVM3 & Tắt nguồn kit sau khi đổi cấu hình, cấp nguồn lại & \texttt{app\_config\_load\_nvm()} xác thực magic \texttt{"DA26"} + XOR checksum, khôi phục đúng chu kỳ, bộ lọc và tên BLE & \checkmark \\
+T4 & Rút/cắm nóng cảm biến \iic/SPI & Ngắt tạm thời dây SDA hoặc CSB rồi nối lại & Hiển thị \texttt{NO CONN} trên LCD và cờ \texttt{valid=0} trên UART; khi cắm lại tự động tái khởi tạo và đọc tiếp & \checkmark \\
+T5 & Sai checksum khung UART & Gửi khung thiếu \texttt{*} hoặc sai 2 ký tự HEX XOR & Cả MCU và \texttt{mesh\_pc\_app.c} tự động bỏ qua khung lỗi, không làm sai lệch tham số hay ghi bản ghi rác & \checkmark \\
+T6 & Kiểm thử BLE Android liên tục & Chạy \texttt{BleEnvMonitor} $> 15$ phút (4 phút/chu kỳ) & Chu kỳ quét 4 phút / nghỉ 5 giây duy trì nhận liên tục không bị Android tự ngắt; xuất CSV UTF-8 BOM chính xác & \checkmark \\
+T7 & Tự phục hồi Keyframe (BLE-Mesh) & Mất gói gốc khi đang ở chế độ nén \texttt{DELTA} & Server trả \texttt{EVAL\_ACK\_NEED\_KEYFRAME}; Client lập tức phát lại gói Keyframe 10 B để đồng bộ lại trạng thái & \checkmark \\
+T8 & Mất Internet khi đồng bộ Cloud & Ngắt Wi-Fi trên PC trong lúc chạy \texttt{mesh\_pc\_app.c} & Luồng UART vẫn nhận liên tục và lưu đầy đủ vào 2 tệp CSV cục bộ mà không bị treo hay mất dữ liệu cảm biến & \checkmark \\
+\bottomrule
+\end{tabularx}
+\end{table}

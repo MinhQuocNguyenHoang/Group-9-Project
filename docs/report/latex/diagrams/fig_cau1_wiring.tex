@@ -1,0 +1,114 @@
+% =============================================================================
+% HÌNH 2: SƠ ĐỒ KHỐI KẾT NỐI PHẦN CỨNG & TUYẾN TÍN HIỆU EXP HEADER (BRD4001A)
+% =============================================================================
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  pinbox/.style={
+    rectangle, rounded corners=2pt, text width=5.85cm, align=center,
+    minimum height=0.50cm, inner xsep=4pt, inner ysep=2pt, font=\scriptsize\ttfamily
+  }
+]
+
+  % --- Tiêu đề khối Bo mạch WSTK (bên trái, tâm x = 0) ---
+  \node[font=\small\bfseries, text=hcmusnavy, align=center] (wstk_hdr) at (0, 4.30) {%
+    WSTK BRD4001A + BRD4180B\\[-1pt]
+    {\scriptsize\normalfont (EFR32xG21 -- 20-pin EXP Header)}
+  };
+
+  % --- Các chân nguồn & ngoại vi trên EXP Header (đồng nhất bề rộng, không tràn khung) ---
+  \node[pinbox, draw=roseaccent, fill=softrose]        (pwr)  at (0,  3.35) {3V3 (EXP\_20) / GND (EXP\_1)};
+  \node[pinbox, draw=emeraldaccent, fill=softgreen]    (scl)  at (0,  2.35) {I2C0\_SCL : PB00 (EXP\_7)};
+  \node[pinbox, draw=emeraldaccent, fill=softgreen]    (sda)  at (0,  1.65) {I2C0\_SDA : PB01 (EXP\_9)};
+
+  \node[pinbox, draw=hcmusblue, fill=white]            (mosi) at (0,  0.45) {USART2\_TX (MOSI): PC00 (EXP\_4)};
+  \node[pinbox, draw=hcmusblue, fill=white]            (miso) at (0, -0.20) {USART2\_RX (MISO): PC01 (EXP\_6)};
+  \node[pinbox, draw=hcmusblue, fill=white]            (sclk) at (0, -0.85) {USART2\_CLK (SCLK): PC02 (EXP\_8)};
+  \node[pinbox, draw=hcmusblue, fill=white]            (csb)  at (0, -1.50) {BMP280 CSB (Low): PD02 (EXP\_11)};
+
+  \node[pinbox, draw=amberaccent, fill=softamber]      (lcdp) at (0, -3.15) {LCD SCS: PC03 | DISP\_EN: PD04};
+  \node[pinbox, draw=tealaccent, fill=softteal]        (ledp) at (0, -4.55) {LED1 Alert: PD03 | USB VCOM};
+
+  % --- Khung bao tự động (fit) cho WSTK: đảm bảo không bao giờ tràn viền ---
+  \begin{scope}[on background layer]
+    \node[draw=hcmusnavy, very thick, rounded corners=5pt, fill=softblue!70,
+          fit=(wstk_hdr)(pwr)(ledp), inner sep=9pt] (wstk_box) {};
+  \end{scope}
+
+  % --- Các khối phần cứng gắn ngoài & tích hợp (bên phải, tâm x = 11.4) ---
+  \node[sensorblock, minimum width=5.2cm, minimum height=1.95cm] (mod_aht) at (11.4, 2.25) {%
+    \textbf{Module AHT20 (\iic)}\\[2pt]
+    {\scriptsize VIN $\leftarrow$ 3,3 V | GND $\leftarrow$ GND}\\
+    {\scriptsize SCL $\leftrightarrow$ PB00 | SDA $\leftrightarrow$ PB01}\\
+    {\scriptsize \textit{(Open-Drain + Pull-up nội \& ngoài)}}
+  };
+
+  \node[sensorblock, minimum width=5.2cm, minimum height=2.65cm] (mod_bmp) at (11.4, -0.45) {%
+    \textbf{Module BMP280 (SPI 4 dây)}\\[2pt]
+    {\scriptsize VCC $\leftarrow$ 3,3 V | GND $\leftarrow$ GND}\\
+    {\scriptsize SDI $\leftarrow$ PC00 | SDO $\rightarrow$ PC01}\\
+    {\scriptsize SCK $\leftarrow$ PC02 | CSB $\leftarrow$ PD02}\\
+    {\scriptsize \textit{(Mode 3 @ 500 kHz, Active Low)}}
+  };
+
+  \node[warnblock, minimum width=5.2cm, minimum height=1.55cm] (mod_lcd) at (11.4, -2.85) {%
+    \textbf{Memory LCD LS013B7DH03}\\[1pt]
+    {\scriptsize Dùng chung MOSI/SCLK (\texttt{PC00}/\texttt{PC02})}\\
+    {\scriptsize \texttt{SCS = PC03} (Active High, Mode 0)}
+  };
+
+  \node[hostblock, minimum width=5.2cm, minimum height=1.10cm] (mod_pc) at (11.4, -4.55) {%
+    \textbf{PC (USB J-Link VCOM) \& LED1}\\[1pt]
+    {\scriptsize UART 115200 8N1 | Báo động \texttt{PD03}}
+  };
+
+  % --- Tuyến dây trực giao 90 độ (kênh đi dây rộng x = 3.1 .. 8.8) ---
+  % 1. Nguồn 3.3V/GND chung (đi dọc cột riêng x = 8.25, chỉ cấp AHT20 & BMP280)
+  \draw[thick, draw=roseaccent] (pwr.east) -- (8.25, 3.35)
+    node[lbl, pos=0.42, above=2pt]{\texttt{3.3V / GND} chung};
+  \draw[->, thick, draw=roseaccent] (8.25, 3.35) |- (8.8, 2.95);
+  \fill[roseaccent] (8.25, 2.95) circle (1.8pt);
+  \draw[->, thick, draw=roseaccent] (8.25, 2.95) |- (8.8, 0.72);
+
+  % 2. Đường I2C thẳng ngang
+  \draw[biarrow, draw=emeraldaccent] (scl.east) --
+    node[lbl, pos=0.40, above=1.5pt]{SCL (100 kHz)} (mod_aht.west |- scl.east);
+  \draw[biarrow, draw=emeraldaccent] (sda.east) --
+    node[lbl, pos=0.40, below=1.5pt]{SDA (\texttt{0x38})} (mod_aht.west |- sda.east);
+
+  % 3. Đường SPI thẳng ngang (BMP280)
+  \draw[busarrow, draw=hcmusblue] (mosi.east) --
+    node[lbl, pos=0.36, above=1.5pt]{MOSI} (mod_bmp.west |- mosi.east);
+  \draw[<-, thick, draw=hcmusblue] (miso.east) --
+    node[lbl, pos=0.36, above=1.5pt]{MISO} (mod_bmp.west |- miso.east);
+  \draw[busarrow, draw=hcmusblue] (sclk.east) --
+    node[lbl, pos=0.36, above=1.5pt]{SCLK} (mod_bmp.west |- sclk.east);
+  \draw[busarrow, draw=hcmusblue] (csb.east) --
+    node[lbl, pos=0.36, below=1.5pt]{CSB (Active Low)} (mod_bmp.west |- csb.east);
+
+  % 4. Nhánh rẽ vuông góc chia sẻ MOSI/SCLK xuống Memory LCD
+  \fill[hcmusblue] (7.25,  0.45) circle (1.9pt);
+  \fill[hcmusblue] (7.75, -0.85) circle (1.9pt);
+  \draw[busarrow, draw=amberaccent, densely dashed] (7.25,  0.45) |- (8.8, -2.35);
+  \draw[busarrow, draw=amberaccent, densely dashed] (7.75, -0.85) |- (8.8, -2.75);
+  \draw[busarrow, draw=amberaccent] (lcdp.east) --
+    node[lbl, pos=0.42, below=1.5pt]{SCS / DISP\_EN} (mod_lcd.west |- lcdp.east);
+
+  % 5. Đường UART VCOM & LED1 thẳng ngang
+  \draw[biarrow, draw=tealaccent] (ledp.east) --
+    node[lbl, pos=0.45, above=2pt]{USB VCOM / \texttt{PD03}} (mod_pc.west |- ledp.east);
+
+  % --- Ghi chú cách ly bus SPI căn vừa khít chiều ngang toàn sơ đồ ---
+  \node[rectangle, draw=amberaccent, fill=softamber!70, rounded corners=3pt,
+        font=\scriptsize, align=center, inner sep=5pt, text width=16.8cm] at (5.35, -6.18) {%
+    \textbf{Cơ chế chia sẻ bus SPI an toàn:} Trước khi đọc BMP280, HAL giữ \texttt{PC03=0}, lưu thanh ghi \texttt{USART2->CTRL} (Mode 0), chuyển Mode 3 @ 500 kHz và kéo \texttt{PD02=0}.\\
+    Kết thúc phiên truyền: kéo \texttt{PD02=1} và khôi phục \texttt{USART2->CTRL} (Mode 0) để màn hình Memory LCD không bị nhiễu khung hình.
+  };
+
+\end{tikzpicture}%
+}
+\caption{Sơ đồ khối kết nối phần cứng và tuyến tín hiệu trên 20-pin EXP Header (BRD4001A + BRD4180B).}
+\label{fig:cau1_wiring}
+\end{figure}

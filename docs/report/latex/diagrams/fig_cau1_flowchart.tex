@@ -1,0 +1,86 @@
+% =============================================================================
+% HÌNH 3: LƯU ĐỒ THUẬT TOÁN NON-BLOCKING & HƯỚNG SỰ KIỆN TRÊN EFR32xG21 (CÂU 1)
+% Chuẩn ký hiệu ISO 5807 (Terminal / Process / Decision / I/O)
+% =============================================================================
+\begin{figure}[H]
+\centering
+\resizebox{!}{0.66\textheight}{%
+\begin{tikzpicture}[node distance=0.46cm and 1.05cm]
+
+  % --- Khởi tạo ---
+  \node[fcstart] (start) {Bắt đầu (\texttt{app\_init})};
+  \node[fcproc, below=of start, text width=6.6cm] (init) {%
+    Khởi tạo NVM3 (nạp cấu hình \texttt{"DA26"} + XOR checksum);\\
+    Khởi tạo I2C0 (Bus Recovery 9 xung), SPI USART2, LCD, LED1, UART VCOM
+  };
+  \node[fcproc, below=of init, text width=6.6cm] (btboot) {%
+    Sự kiện \texttt{sl\_bt\_evt\_system\_boot\_id}:\\
+    Bật BLE Advertising (kênh 37--39) \& khởi động \texttt{s\_sensor\_timer}
+  };
+
+  % --- Vòng lặp chính app_process_action ---
+  \node[fcproc, below=0.7cm of btboot, text width=5.6cm, fill=softteal, draw=tealaccent] (loop) {%
+    \textbf{Vòng lặp chính (\texttt{app\_process\_action})}\\
+    Quét nhận lệnh UART non-blocking (\texttt{pc\_uart\_poll})
+  };
+
+  % Nhánh UART command bên trái
+  \node[fcdec, left=1.4cm of loop] (dec_uart) {Có lệnh\\UART hợp lệ?};
+  \node[fcproc, below=0.75cm of dec_uart, text width=4.2cm, fill=softamber!60, draw=amberaccent] (uart_act) {%
+    Kiểm tra biên \texttt{config\_is\_valid};\\
+    Lưu Flash NVM3; cập nhật\\
+    timer / BLE / LCD tức thời;\\
+    gửi \texttt{\$ACK,...*XX} về PC
+  };
+
+  % Nhánh chu kỳ đo cảm biến
+  \node[fcdec, below=0.65cm of loop] (dec_due) {\texttt{s\_sample\_due}\\== \texttt{true}?};
+
+  \node[fcproc, below=0.65cm of dec_due, text width=6.2cm] (trig) {%
+    Gọi \texttt{aht20\_trigger()} (gửi \texttt{0xAC 0x33 0x00});\\
+    Khởi động bộ định thời một lần \texttt{85 ms} (không chặn CPU)
+  };
+
+  \node[fcdec, below=0.65cm of trig] (dec_wait) {Hết timer\\85 ms?};
+
+  \node[fcproc, below=0.65cm of dec_wait, text width=6.4cm] (read) {%
+    \texttt{aht20\_fetch()} (đọc 7 B + kiểm tra CRC-8 \texttt{0x31});\\
+    \texttt{bmp280\_read()} (chuyển SPI Mode 3, đọc 6 B, bù 32/64-bit)
+  };
+
+  \node[fcproc, below=0.55cm of read, text width=6.4cm] (dsp) {%
+    Áp dụng bộ lọc số DSP (\texttt{RAW / MovAvg / EMA / Median});\\
+    Kiểm tra ngưỡng nhiệt độ $T \ge T_{\text{thresh}} \Rightarrow$ bật/tắt LED1 (\texttt{PD03})
+  };
+
+  \node[fcio, below=0.55cm of dsp, text width=6.4cm] (pub) {%
+    Cập nhật LCD 128$\times$128 \& payload BLE (8 B);\\
+    Gửi khung \texttt{\$DATA,...*XX\textbackslash r\textbackslash n} qua UART VCOM
+  };
+
+  % --- Mũi tên kết nối ---
+  \draw[busarrow] (start) -- (init);
+  \draw[busarrow] (init) -- (btboot);
+  \draw[busarrow] (btboot) -- (loop);
+
+  \draw[busarrow] (loop.west) -- (dec_uart.east);
+  \draw[busarrow] (dec_uart.south) -- node[lbl, right]{Có} (uart_act.north);
+  \draw[busarrow] (dec_uart.north) |- node[lbl, pos=0.25, left]{Không} ($(loop.north)+(0,0.22)$) -- (loop.north);
+  \draw[busarrow] (uart_act.south) -- ++(0,-0.4) -| ($(dec_uart.west)+(-0.6,0)$) |- ($(loop.north)+(0,0.22)$);
+
+  \draw[busarrow] (loop.south) -- (dec_due.north);
+  \draw[busarrow] (dec_due.south) -- node[lbl, right]{Có} (trig.north);
+  \draw[busarrow] (dec_due.east) -- ++(2.2,0) node[lbl, above, pos=0.4]{Không} |- (loop.east);
+
+  \draw[busarrow] (trig.south) -- (dec_wait.north);
+  \draw[busarrow] (dec_wait.south) -- node[lbl, right]{Có} (read.north);
+  \draw[busarrow] (dec_wait.east) -- ++(2.5,0) node[lbl, above=2pt, pos=0.52]{Chưa (nhường CPU)} |- (loop.east);
+  \draw[busarrow] (read.south) -- (dsp.north);
+  \draw[busarrow] (dsp.south) -- (pub.north);
+  \draw[busarrow] (pub.east) -- ++(1.75,0) |- (loop.east);
+
+\end{tikzpicture}%
+}
+\caption{Lưu đồ thuật toán thu thập cảm biến non-blocking, lọc số DSP và truyền thông trên EFR32xG21 (Câu 1).}
+\label{fig:cau1_flowchart}
+\end{figure}

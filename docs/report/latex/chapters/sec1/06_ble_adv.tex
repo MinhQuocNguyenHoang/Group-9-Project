@@ -1,0 +1,45 @@
+% =============================================================================
+% I.3.d. CHƯƠNG TRÌNH THỰC HIỆN BLE ADVERTISING
+% =============================================================================
+\subsubsection{Chương trình thực hiện BLE Advertising}
+
+Dịch vụ BLE Advertising (\texttt{cau1/services/custom\_adv.c/.h}) đóng gói cấu trúc chặt (\texttt{\#pragma pack(push, 1)}) \texttt{CustomAdv\_t} tối đa 31 byte gồm 3 phần tử AD Structure như đặc tả trong Bảng~\ref{tab:ble_adv_packet}. Khi ngăn xếp khởi động (\texttt{sl\_bt\_evt\_system\_boot\_id}), chương trình bật cả 3 kênh 37, 38, 39 (\texttt{channel\_map = 7}), quy đổi chu kỳ quảng bá sang đơn vị $0{,}625\text{ ms}$ ($\text{units} = \text{ms} \times 16 / 10$, giới hạn 20--10.240 ms) và tự động phát lại khi kết nối GATT đóng. Sau mỗi chu kỳ lọc, \texttt{refresh\_ble\_advertisement()} cập nhật trực tiếp 8 byte payload qua \texttt{sl\_bt\_legacy\_advertiser\_set\_data()} mà không làm gián đoạn luồng quảng bá.
+
+\begin{table}[H]
+\centering
+\caption{Cấu trúc khung gói tin BLE Legacy Advertising (tối đa 31 byte) của hệ thống Câu 1.}
+\label{tab:ble_adv_packet}
+\renewcommand{\arraystretch}{1.16}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}clllX@{}}
+\toprule
+\textbf{Offset} & \textbf{Cỡ} & \textbf{Trường / AD Type} & \textbf{Giá trị / Kiểu} & \textbf{Ý nghĩa dữ liệu} \\
+\midrule
+0..2   & 3 B  & Flags (\texttt{0x01}) & \texttt{02 01 06} & LE General Discoverable, BR/EDR Not Supported \\
+3..6   & 4 B  & Mfr Header (\texttt{0xFF}) & \texttt{0B FF FF 02} & Manufacturer Specific Data, Company ID = \texttt{0x02FF} \\
+7..8   & 2 B  & \texttt{aht\_temp\_x100} & \texttt{int16\_t} (LE) & Nhiệt độ AHT20 $\times 100$ (đơn vị $0{,}01\,^\circ\text{C}$) \\
+9..10  & 2 B  & \texttt{aht\_hum\_x100} & \texttt{uint16\_t} (LE) & Độ ẩm AHT20 $\times 100$ (đơn vị $0{,}01\,\%\text{RH}$) \\
+11..12 & 2 B  & \texttt{bmp\_press\_x10} & \texttt{uint16\_t} (LE) & Áp suất BMP280 $\times 10$ (đơn vị $0{,}1\text{ hPa}$) \\
+13..14 & 2 B  & \texttt{bmp\_temp\_x100} & \texttt{int16\_t} (LE) & Nhiệt độ BMP280 $\times 100$ (đơn vị $0{,}01\,^\circ\text{C}$) \\
+15..30 & $\le 16$ B & Complete Name (\texttt{0x09}) & ASCII ($\le 14$ ký tự) & Tên thiết bị cấu hình động (mặc định \texttt{"Nhom9\_Node3"}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{lstlisting}[style=cstylebase]
+// cau1/services/custom_adv.c & app.c: Quy đổi timing 0.625 ms và cập nhật payload theo sensor_mask
+void update_adv_timing(uint8_t handle, uint32_t adv_interval_ms) {
+  if (adv_interval_ms < 20U)    adv_interval_ms = 20U;
+  if (adv_interval_ms > 10240U) adv_interval_ms = 10240U;
+  uint32_t units = (adv_interval_ms * 16U) / 10U;
+  app_assert_status(sl_bt_advertiser_set_timing(handle, units, units, 0, 0));
+}
+static void refresh_ble_advertisement(void) {
+  uint8_t m = s_config.sensor_mask;
+  int16_t  aht_t = (s_aht_filtered.valid && (m & SENSOR_MASK_AHT_TEMP))  ? s_aht_filtered.temp_x100    : 0;
+  uint16_t aht_h = (s_aht_filtered.valid && (m & SENSOR_MASK_AHT_HUM))   ? s_aht_filtered.hum_x100     : 0;
+  uint16_t bmp_p = (s_bmp_filtered.valid && (m & SENSOR_MASK_BMP_PRESS)) ? s_bmp_filtered.press_hpa_x10: 0;
+  int16_t  bmp_t = (s_bmp_filtered.valid && (m & SENSOR_MASK_BMP_TEMP))  ? s_bmp_filtered.temp_x100    : 0;
+  update_adv_data(&s_adv_data, s_adv_handle, aht_t, aht_h, bmp_p, bmp_t);
+}
+\end{lstlisting}

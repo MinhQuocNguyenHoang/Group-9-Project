@@ -1,0 +1,85 @@
+# =============================================================================
+# .gitignore — Do_an_CK_TTGTMT (EFR32xG21 Embedded + PC Gateway + Android + LaTeX)
+# =============================================================================
+
+# --- Secrets & Local Configuration ---
+cloud_config.ini
+**/cloud_config.ini
+.env
+*.env
+local.properties
+
+# --- Silicon Labs Simplicity Studio v5 / Embedded ARM GCC ---
+GNU ARM*
+IAR ARM*
+autogen/
+gecko_sdk*/
+simplicity_sdk*/
+.project
+.cproject
+.settings/
+.metadata/
+*.slps
+*.pintool
+*.axf
+*.elf
+*.s37
+*.hex
+*.bin
+*.map
+*.o
+*.d
+*.lst
+*.jlink
+
+# --- Host PC C / Python ---
+*.exe
+*.out
+*.obj
+*.pdb
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+mesh_sensor_data.csv
+mesh_eval_report.csv
+mesh_security_events.log
+!data/sample_logs/*.csv
+!data/sample_logs/*.log
+
+# --- Android / Gradle / Kotlin ---
+.gradle/
+.kotlin/
+.idea/
+*.iml
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+captures/
+.cxx/
+
+# --- LaTeX Build Artifacts ---
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.nav
+*.out
+*.snm
+*.synctex.gz
+*.toc
+docs/report/latex/*.log
+docs/report/latex/main.pdf
+
+# --- OS & Editor Clutter ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~

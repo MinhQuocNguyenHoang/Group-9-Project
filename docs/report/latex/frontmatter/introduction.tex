@@ -1,0 +1,15 @@
+% =============================================================================
+% GIỚI THIỆU
+% =============================================================================
+\majorheadinginline{GIỚI THIỆU}
+
+\hspace{\parindent}Trong học phần Thực hành Giao tiếp máy tính và Thu nhận dữ liệu, việc kết hợp nhiều chuẩn giao tiếp ngoại vi có dây với truyền thông không dây tầm ngắn là yêu cầu thường gặp trong các hệ thống giám sát môi trường. Xuất phát từ bài toán đó, nhóm lựa chọn thực hiện đề tài gồm hai nội dung chính: xây dựng hệ thống đo nhiệt độ, độ ẩm và áp suất trên bo mạch EFR32xG21 (Câu 1), sau đó mở rộng thành mạng cảm biến không dây Bluetooth Low Energy Mesh (Câu 3).
+
+Toàn bộ phần cứng được triển khai trên bộ kit BRD4180B Radio Board (EFR32xG21 2,4 GHz) gắn cùng Wireless Starter Kit Mainboard (BRD4001A), lập trình trên Simplicity Studio 5 (Simplicity SDK Suite v.2024.6.2). Mục tiêu của nhóm là tự tổ chức lại lớp giao tiếp phần cứng cho hai cảm biến khác chuẩn (AHT20 dùng \iic\ và BMP280 dùng SPI), đồng thời xây dựng đầy đủ chuỗi thu nhận từ vi điều khiển lên màn hình LCD, máy tính và điện thoại. Ở phần mở rộng BLE-Mesh, nhóm tập trung vào việc thử nghiệm thêm các khâu lọc nhiễu, nén gói tin và mã hóa dữ liệu, kèm theo việc thu thập số liệu vận hành thực tế để đánh giá.
+
+Bố cục báo cáo được chia thành ba phần chính:
+\begin{itemize}
+  \item \textbf{Phần I:} Trình bày cơ sở lý thuyết, sơ đồ kết nối phần cứng và quá trình hiện thực hệ thống đo nhiệt độ, độ ẩm, áp suất (giao tiếp \iic, SPI, LCD, UART, BLE Advertising và ứng dụng Android).
+  \item \textbf{Phần II:} Mô tả kiến trúc mạng BLE-Mesh ba vai trò (Provisioner, Client, Server), quy trình xử lý -- nén -- mã hóa dữ liệu và ứng dụng thu thập trên máy tính kết nối cơ sở dữ liệu đám mây.
+  \item \textbf{Phần III:} Tổng hợp các kịch bản kiểm thử, kết quả đo đạc hiệu năng mạng BLE-Mesh theo bốn tiêu chí và các lỗi kỹ thuật nhóm gặp phải trong quá trình làm mạch và viết code.
+\end{itemize}

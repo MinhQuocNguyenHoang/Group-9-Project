@@ -1,0 +1,275 @@
+% =============================================================================
+% PREAMBLE - CẤU HÌNH CHUẨN KỸ THUẬT CHO BÁO CÁO ĐỒ ÁN MÔN HỌC
+% Nhóm 09 - Lớp 23DTV_CLC2 - Khoa Điện tử - Viễn thông - ĐH KHTN TP.HCM
+% Biên dịch chuẩn với: pdflatex (MiKTeX / TeX Live)
+% =============================================================================
+
+% --- Ngôn ngữ & Font chữ (Times New Roman / VnNimbusRomanNo9L & VnNimbusMonoL) ---
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese]{babel}
+\usepackage{mathptmx}
+\usepackage{courier}
+\ifdefined\pdfmapfile
+  \pdfmapfile{+urwvn.map}
+\fi
+
+% Cho phép xuống dòng tự nhiên sau dấu gạch dưới trong tên hàm/biến C dài và tránh tràn lề
+\renewcommand{\_}{\textunderscore\allowbreak}
+\emergencystretch=1.8em
+
+% --- Căn lề trang A4 chuẩn học thuật (tối ưu trong giới hạn <= 30 trang) ---
+\usepackage[a4paper, left=2.4cm, right=2.1cm, top=2.2cm, bottom=2.2cm, headheight=14pt]{geometry}
+
+% --- Giãn dòng & đoạn văn ---
+\usepackage{setspace}
+\setstretch{1.20}
+\setlength{\parskip}{3.5pt}
+
+% --- Hình ảnh, Toán học, Bảng biểu, Màu sắc ---
+\usepackage{graphicx}
+\graphicspath{{images/}}
+\usepackage{amsmath, amssymb}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage[font=small, labelfont=bf, justification=centering, skip=6pt]{caption}
+
+% --- Header & Footer chuẩn học thuật ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{slatetext}Thực hành Giao tiếp máy tính và Thu nhận dữ liệu}
+\fancyhead[R]{\footnotesize\color{slatetext}Nhóm 09 -- 23DTV\_CLC2}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% --- Bảng màu kỹ thuật đồng nhất (HCMUS Navy + Slate + Accent nhẹ) ---
+\definecolor{hcmusnavy}{RGB}{0,59,115}
+\definecolor{hcmusblue}{RGB}{24,116,184}
+\definecolor{tealaccent}{RGB}{14,116,144}
+\definecolor{emeraldaccent}{RGB}{5,122,85}
+\definecolor{amberaccent}{RGB}{180,83,9}
+\definecolor{roseaccent}{RGB}{190,18,60}
+\definecolor{slatetext}{RGB}{71,85,105}
+\definecolor{softblue}{RGB}{235,244,255}
+\definecolor{softteal}{RGB}{236,254,255}
+\definecolor{softgreen}{RGB}{236,253,245}
+\definecolor{softamber}{RGB}{254,249,231}
+\definecolor{softrose}{RGB}{255,241,242}
+\definecolor{softgray}{RGB}{248,250,252}
+
+\definecolor{codebg}{RGB}{247,249,251}
+\definecolor{codeframe}{rgb}{0.8,0.8,0.8}
+\definecolor{codekw}{rgb}{0,0.2,0.70197}
+\definecolor{codecomment}{rgb}{0.24707,0.49805,0.37256}
+\definecolor{codestr}{rgb}{0.63922,0.08235,0.08235}
+\definecolor{tblgray}{gray}{0.925}
+\definecolor{tblgraylight}{gray}{0.95}
+
+% --- Đồ họa vector TikZ & Biểu đồ PGFPlots ---
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, shapes.misc, arrows.meta, positioning, fit, backgrounds, calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% Định nghĩa style chuẩn cho Sơ đồ khối (Block Diagram) & Lưu đồ ISO 5807 (Flowchart)
+\tikzset{
+  >=Stealth,
+  % Khối phần cứng / kiến trúc
+  hwblock/.style={
+    rectangle, rounded corners=3pt, draw=hcmusnavy, thick, fill=softblue,
+    text=black, align=center, font=\footnotesize, inner sep=6pt, minimum height=1.0cm
+  },
+  mcublock/.style={
+    rectangle, rounded corners=4pt, draw=hcmusnavy, very thick, fill=hcmusnavy!12,
+    text=black, align=center, font=\small\bfseries, inner sep=8pt
+  },
+  sensorblock/.style={
+    rectangle, rounded corners=3pt, draw=emeraldaccent, thick, fill=softgreen,
+    text=black, align=center, font=\footnotesize, inner sep=6pt, minimum height=0.95cm
+  },
+  hostblock/.style={
+    rectangle, rounded corners=3pt, draw=tealaccent, thick, fill=softteal,
+    text=black, align=center, font=\footnotesize, inner sep=6pt, minimum height=0.95cm
+  },
+  warnblock/.style={
+    rectangle, rounded corners=3pt, draw=amberaccent, thick, fill=softamber,
+    text=black, align=center, font=\footnotesize, inner sep=6pt, minimum height=0.95cm
+  },
+  secblock/.style={
+    rectangle, rounded corners=3pt, draw=roseaccent, thick, fill=softrose,
+    text=black, align=center, font=\footnotesize, inner sep=6pt, minimum height=0.95cm
+  },
+  % Lưu đồ thuật toán chuẩn ISO 5807
+  fcstart/.style={
+    rounded rectangle, draw=hcmusnavy, thick, fill=hcmusnavy!14,
+    text=black, align=center, font=\footnotesize\bfseries, minimum width=2.8cm, minimum height=0.72cm, inner sep=5pt
+  },
+  fcproc/.style={
+    rectangle, rounded corners=2pt, draw=hcmusblue, thick, fill=softblue,
+    text=black, align=center, font=\footnotesize, text width=4.6cm, minimum height=0.78cm, inner sep=5pt
+  },
+  fcio/.style={
+    trapezium, trapezium left angle=75, trapezium right angle=105, draw=tealaccent, thick, fill=softteal,
+    text=black, align=center, font=\footnotesize, minimum width=3.4cm, minimum height=0.72cm, inner sep=4pt
+  },
+  fcdec/.style={
+    diamond, aspect=2.3, draw=amberaccent, thick, fill=softamber,
+    text=black, align=center, font=\footnotesize, inner sep=2pt
+  },
+  fcerr/.style={
+    rectangle, rounded corners=2pt, draw=roseaccent, thick, fill=softrose,
+    text=black, align=center, font=\footnotesize, inner sep=5pt
+  },
+  fcok/.style={
+    rectangle, rounded corners=2pt, draw=emeraldaccent, thick, fill=softgreen,
+    text=black, align=center, font=\footnotesize, inner sep=5pt
+  },
+  busarrow/.style={->, thick, draw=hcmusnavy},
+  biarrow/.style={<->, thick, draw=tealaccent},
+  rfarrow/.style={->, thick, dashed, draw=hcmusblue},
+  ctrlarrow/.style={->, thick, densely dashed, draw=amberaccent},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt}
+}
+
+% --- Định dạng đánh số và kiểu chữ các đề mục ---
+\usepackage{titlesec}
+\renewcommand{\thesection}{\Roman{section}.}
+\renewcommand{\thesubsection}{\arabic{subsection}.}
+\renewcommand{\thesubsubsection}{\alph{subsubsection}.}
+
+\titleformat{\section}{\fontsize{13.5}{16.2}\selectfont\bfseries\color{hcmusnavy}}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\fontsize{12.5}{15}\selectfont\bfseries}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\fontsize{12}{14.5}\selectfont\bfseries}{\thesubsubsection}{0.5em}{}
+
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{6pt}{2pt}
+
+% --- Định dạng Mục lục, Danh mục hình vẽ & Danh mục bảng biểu ---
+\usepackage{tocloft}
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\listfigurename}{Danh mục hình vẽ}
+\renewcommand{\listtablename}{Danh mục bảng biểu}
+
+\renewcommand{\cfttoctitlefont}{\hfill\fontsize{16}{19.2}\selectfont\bfseries\color{hcmusnavy}}
+\renewcommand{\cftaftertoctitle}{\hfill\vspace{4pt}}
+\renewcommand{\cftloftitlefont}{\hfill\fontsize{16}{19.2}\selectfont\bfseries\color{hcmusnavy}}
+\renewcommand{\cftafterloftitle}{\hfill\vspace{4pt}}
+\renewcommand{\cftlottitlefont}{\hfill\fontsize{16}{19.2}\selectfont\bfseries\color{hcmusnavy}}
+\renewcommand{\cftafterlottitle}{\hfill\vspace{4pt}}
+
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsecfont}{\bfseries}
+\renewcommand{\cftsecpagefont}{\bfseries}
+\renewcommand{\cftsecnumwidth}{2.2em}
+\renewcommand{\cftsubsecindent}{2.2em}
+\renewcommand{\cftsubsecnumwidth}{1.8em}
+\renewcommand{\cftsubsubsecindent}{4.0em}
+\renewcommand{\cftsubsubsecnumwidth}{1.8em}
+\setlength{\cftbeforesecskip}{2.5pt}
+\setlength{\cftbeforesubsecskip}{1pt}
+\setlength{\cftbeforesubsubsecskip}{0.5pt}
+
+% Tên nhãn Hình/Bảng/Danh mục tiếng Việt (đặt trong \captionsvietnamese để không bị babel ghi đè)
+\addto\captionsvietnamese{%
+  \renewcommand{\contentsname}{Mục lục}%
+  \renewcommand{\listfigurename}{Danh mục hình vẽ}%
+  \renewcommand{\listtablename}{Danh mục bảng biểu}%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\tablename}{Bảng}%
+}
+
+% --- Macro tiêu đề lớn căn giữa ---
+\newcommand{\majorheading}[1]{%
+  \clearpage
+  \phantomsection
+  \addcontentsline{toc}{section}{#1}%
+  \begin{center}
+    {\fontsize{15}{18}\selectfont\bfseries\color{hcmusnavy} #1}
+  \end{center}
+  \vspace{3pt}
+}
+
+% Macro tiêu đề lớn không ngắt trang (dùng ghép mục gọn gàng)
+\newcommand{\majorheadinginline}[1]{%
+  \vspace{10pt}
+  \phantomsection
+  \addcontentsline{toc}{section}{#1}%
+  \begin{center}
+    {\fontsize{15}{18}\selectfont\bfseries\color{hcmusnavy} #1}
+  \end{center}
+  \vspace{3pt}
+}
+
+% --- Ký hiệu kỹ thuật nhất quán ---
+\newcommand{\iic}{$\text{I}^2\text{C}$}
+
+% --- Cấu hình trình bày mã nguồn (listings + hỗ trợ UTF-8 tiếng Việt trong comment) ---
+\usepackage{listings}
+\lstset{
+  basicstyle=\footnotesize\ttfamily\setstretch{1.06},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  framesep=4pt,
+  xleftmargin=3pt,
+  xrightmargin=3pt,
+  aboveskip=5pt,
+  belowskip=5pt,
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecomment},
+  stringstyle=\color{codestr},
+  showstringspaces=false,
+  breaklines=true,
+  breakatwhitespace=false,
+  tabsize=2,
+  columns=fullflexible,
+  keepspaces=true,
+  literate=
+    {á}{{\'{a}}}1 {à}{{\`{a}}}1 {ả}{{\h{a}}}1 {ã}{{\~{a}}}1 {ạ}{{\d{a}}}1
+    {ă}{{\u{a}}}1 {ắ}{{\'{\abreve}}}1 {ằ}{{\`{\abreve}}}1 {ẳ}{{\h{\abreve}}}1 {ẵ}{{\~{\abreve}}}1 {ặ}{{\d{\abreve}}}1
+    {â}{{\^{a}}}1 {ấ}{{\'{\acircumflex}}}1 {ầ}{{\`{\acircumflex}}}1 {ẩ}{{\h{\acircumflex}}}1 {ẫ}{{\~{\acircumflex}}}1 {ậ}{{\d{\acircumflex}}}1
+    {Á}{{\'{A}}}1 {À}{{\`{A}}}1 {Ả}{{\h{A}}}1 {Ã}{{\~{A}}}1 {Ạ}{{\d{A}}}1
+    {Ă}{{\u{A}}}1 {Ắ}{{\'{\ABREVE}}}1 {Ằ}{{\`{\ABREVE}}}1 {Ẳ}{{\h{\ABREVE}}}1 {Ẵ}{{\~{\ABREVE}}}1 {Ặ}{{\d{\ABREVE}}}1
+    {Â}{{\^{A}}}1 {Ấ}{{\'{\ACIRCUMFLEX}}}1 {Ầ}{{\`{\ACIRCUMFLEX}}}1 {Ẩ}{{\h{\ACIRCUMFLEX}}}1 {Ẫ}{{\~{\ACIRCUMFLEX}}}1 {Ậ}{{\d{\ACIRCUMFLEX}}}1
+    {é}{{\'{e}}}1 {è}{{\`{e}}}1 {ẻ}{{\h{e}}}1 {ẽ}{{\~{e}}}1 {ẹ}{{\d{e}}}1
+    {ê}{{\^{e}}}1 {ế}{{\'{\ecircumflex}}}1 {ề}{{\`{\ecircumflex}}}1 {ể}{{\h{\ecircumflex}}}1 {ễ}{{\~{\ecircumflex}}}1 {ệ}{{\d{\ecircumflex}}}1
+    {É}{{\'{E}}}1 {È}{{\`{E}}}1 {Ẻ}{{\h{E}}}1 {Ẽ}{{\~{E}}}1 {Ẹ}{{\d{E}}}1
+    {Ê}{{\^{E}}}1 {Ế}{{\'{\ECIRCUMFLEX}}}1 {Ề}{{\`{\ECIRCUMFLEX}}}1 {Ể}{{\h{\ECIRCUMFLEX}}}1 {Ễ}{{\~{\ECIRCUMFLEX}}}1 {Ệ}{{\d{\ECIRCUMFLEX}}}1
+    {í}{{\'{\i}}}1 {ì}{{\`{\i}}}1 {ỉ}{{\h{i}}}1 {ĩ}{{\~{\i}}}1 {ị}{{\d{i}}}1
+    {Í}{{\'{I}}}1 {Ì}{{\`{I}}}1 {Ỉ}{{\h{I}}}1 {Ĩ}{{\~{I}}}1 {Ị}{{\d{I}}}1
+    {ó}{{\'{o}}}1 {ò}{{\`{o}}}1 {ỏ}{{\h{o}}}1 {õ}{{\~{o}}}1 {ọ}{{\d{o}}}1
+    {ô}{{\^{o}}}1 {ố}{{\'{\ocircumflex}}}1 {ồ}{{\`{\ocircumflex}}}1 {ổ}{{\h{\ocircumflex}}}1 {ỗ}{{\~{\ocircumflex}}}1 {ộ}{{\d{\ocircumflex}}}1
+    {ơ}{{\ohorn}}1 {ớ}{{\'{\ohorn}}}1 {ờ}{{\`{\ohorn}}}1 {ở}{{\h{\ohorn}}}1 {ỡ}{{\~{\ohorn}}}1 {ợ}{{\d{\ohorn}}}1
+    {Ó}{{\'{O}}}1 {Ò}{{\`{O}}}1 {Ỏ}{{\h{O}}}1 {Õ}{{\~{O}}}1 {Ọ}{{\d{O}}}1
+    {Ô}{{\^{O}}}1 {Ố}{{\'{\OCIRCUMFLEX}}}1 {Ồ}{{\`{\OCIRCUMFLEX}}}1 {Ổ}{{\h{\OCIRCUMFLEX}}}1 {Ỗ}{{\~{\OCIRCUMFLEX}}}1 {Ộ}{{\d{\OCIRCUMFLEX}}}1
+    {Ơ}{{\OHORN}}1 {Ớ}{{\'{\OHORN}}}1 {Ờ}{{\`{\OHORN}}}1 {Ở}{{\h{\OHORN}}}1 {Ỡ}{{\~{\OHORN}}}1 {Ợ}{{\d{\OHORN}}}1
+    {ú}{{\'{u}}}1 {ù}{{\`{u}}}1 {ủ}{{\h{u}}}1 {ũ}{{\~{u}}}1 {ụ}{{\d{u}}}1
+    {ư}{{\uhorn}}1 {ứ}{{\'{\uhorn}}}1 {ừ}{{\`{\uhorn}}}1 {ử}{{\h{\uhorn}}}1 {ữ}{{\~{\uhorn}}}1 {ự}{{\d{\uhorn}}}1
+    {Ú}{{\'{U}}}1 {Ù}{{\`{U}}}1 {Ủ}{{\h{U}}}1 {Ũ}{{\~{U}}}1 {Ụ}{{\d{U}}}1
+    {Ư}{{\UHORN}}1 {Ứ}{{\'{\UHORN}}}1 {Ừ}{{\`{\UHORN}}}1 {Ử}{{\h{\UHORN}}}1 {Ữ}{{\~{\UHORN}}}1 {Ự}{{\d{\UHORN}}}1
+    {ý}{{\'{y}}}1 {ỳ}{{\`{y}}}1 {ỷ}{{\h{y}}}1 {ỹ}{{\~{y}}}1 {ỵ}{{\d{y}}}1
+    {Ý}{{\'{Y}}}1 {Ỳ}{{\`{Y}}}1 {Ỷ}{{\h{Y}}}1 {Ỹ}{{\~{Y}}}1 {Ỵ}{{\d{Y}}}1
+    {đ}{{\dj}}1 {Đ}{{\DJ}}1
+    {–}{{--}}1 {°}{{$^\circ$}}1
+}
+
+\lstdefinestyle{cstylebase}{language=C}
+\lstdefinestyle{javastyle}{language=Java}
+\lstdefinestyle{sqlstyle}{language=SQL}
+\lstdefinestyle{plaincode}{language={}, morecomment=[l]{//}, morestring=[b]"}
+
+% --- Liên kết URL & Hyperref ---
+\usepackage{xurl}
+\usepackage[hidelinks, breaklinks=true]{hyperref}
+\urlstyle{tt}
+
+% --- Căn chỉnh danh sách gọn gàng ---
+\setlist[itemize]{topsep=2pt, itemsep=1.5pt, parsep=0pt}
+\setlist[enumerate]{topsep=2pt, itemsep=1.5pt, parsep=0pt}

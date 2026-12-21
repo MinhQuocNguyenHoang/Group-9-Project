@@ -1,0 +1,25 @@
+% =============================================================================
+% II.3.d. ỨNG DỤNG PC (C CLI / PYTHON / WEB GUI), CSV & CSDL SUPABASE CLOUD
+% =============================================================================
+\subsubsection{Ứng dụng PC và Cơ sở dữ liệu đám mây Supabase (\texttt{app\_pc/})}
+
+Thư mục \texttt{23DTV\_CLC2\_Nhom9\_Code/app\_pc/} chứa bộ ứng dụng chạy trên máy tính giao tiếp với Server Gateway qua UART VCOM (115200 bps, 8N1). Thành phần chính là chương trình \texttt{mesh\_pc\_app.c} viết bằng ngôn ngữ C trên Windows (dùng Win32 COM và WinHTTP, biên dịch bằng \texttt{build.bat}), có chức năng kiểm tra XOR checksum, tách 18 trường của bản tin \texttt{MESH\_DATA} và \texttt{MESH\_EVAL}, gửi lệnh cấu hình từ xa và đồng bộ dữ liệu. Nhóm cũng viết thêm bản CLI cho Linux (\texttt{mesh\_pc\_app\_linux.py}, hỗ trợ cờ \texttt{-{}-selftest}) và giao diện web cục bộ tại \texttt{http://127.0.0.1:8765} (\texttt{mesh\_pc\_gui.py}) để tiện quan sát và thao tác nhanh lúc chạy demo.
+
+Dữ liệu thu được từ mạng Mesh được lưu theo hai tầng song song. Ở tầng cục bộ, ứng dụng tự động ghi các bản ghi có dấu thời gian vào \texttt{mesh\_sensor\_data.csv}, \texttt{mesh\_eval\_report.csv} và \texttt{mesh\_security\_events.log}, giúp không bị gián đoạn luồng nhận UART ngay cả khi mất mạng. Ở tầng đám mây, ứng dụng đọc thông số kết nối từ \texttt{cloud\_config.ini} rồi gửi yêu cầu HTTPS \texttt{POST /rest/v1/<table\_name>} kèm header xác thực \texttt{apikey} và \texttt{Authorization: Bearer} lên 2 bảng PostgreSQL trên Supabase (có bật Row Level Security) như mô tả trong Bảng~\ref{tab:supabase_schema}.
+
+\begin{table}[H]
+\centering
+\caption{Lược đồ 2 bảng cơ sở dữ liệu PostgreSQL trên Supabase (\texttt{supabase\_cau3\_schema.sql}).}
+\label{tab:supabase_schema}
+\renewcommand{\arraystretch}{1.15}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}p{3.4cm}X@{}}
+\toprule
+\textbf{Tên bảng} & \textbf{Khóa \& Định danh} & \textbf{Các cột dữ liệu lưu trữ \& Truy vấn} \\
+\midrule
+\texttt{public.mesh\_sensor\_readings} & \texttt{id (bigserial PK)}, \texttt{device\_id}, \texttt{src\_addr}, \texttt{recorded\_at}, \texttt{seq\_num} & \texttt{temp\_c}, \texttt{hum\_pct}, \texttt{sensor\_valid}, \texttt{temp\_alert}, \texttt{filter\_mode}, \texttt{comp\_mode}, \texttt{sec\_mode}, \texttt{wire\_bytes}, \texttt{raw\_bytes}, \texttt{segments}, \texttt{relayed}, \texttt{decrypt\_us}, \texttt{plr\_pct}, \texttt{created\_server\_at} \\
+\addlinespace[3pt]
+\texttt{public.mesh\_eval\_logs} & \texttt{id (bigserial PK)}, \texttt{device\_id}, \texttt{src\_addr}, \texttt{recorded\_at} & \texttt{avg\_power\_mw}, \texttt{energy\_per\_pkt\_uj}, \texttt{total\_energy\_mj}, \texttt{delay\_avg\_ms}, \texttt{delay\_max\_ms}, \texttt{plr\_pct}, \texttt{comp\_save\_pct}, \texttt{sec\_ok}, \texttt{auth\_fail}, \texttt{replay\_drop}, \texttt{created\_server\_at} \\
+\bottomrule
+\end{tabularx}
+\end{table}

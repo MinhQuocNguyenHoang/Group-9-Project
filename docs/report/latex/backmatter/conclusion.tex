@@ -1,0 +1,22 @@
+% =============================================================================
+% KẾT LUẬN
+% =============================================================================
+\majorheading{KẾT LUẬN}
+
+\hspace{\parindent}Sau thời gian thực hiện đồ án, nhóm đã hoàn thành việc xây dựng và chạy thử nghiệm cả hai phần nội dung của đề tài trên bộ kit EFR32xG21 (BRD4180B kết hợp BRD4001A). Các kết quả chính đạt được gồm:
+
+\begin{itemize}
+  \item \textbf{Về phần cứng và ngoại vi (Câu 1):} Đọc ổn định hai cảm biến AHT20 (\iic) và BMP280 (SPI 4 dây) song song với màn hình Memory LCD 128$\times$128 dùng chung bus \texttt{USART2}. Hệ thống hỗ trợ cấu hình nóng chu kỳ đo, chu kỳ BLE, chế độ lọc và ngưỡng cảnh báo qua UART hai chiều, lưu lại cấu hình vào Flash NVM3 và giải mã gói quảng bá trực tiếp trên ứng dụng Android \texttt{BleEnvMonitor}.
+  \item \textbf{Về mạng BLE-Mesh và đánh giá (Câu 3):} Triển khai mạng Mesh gồm Provisioner, Client đa node (\texttt{0x2002}, \texttt{0x2003}), Relay và Server Gateway đồng bộ dữ liệu lên Supabase. Qua 5 phiên đo thực tế với 6.195 gói tin, chế độ nén \texttt{DELTA} giúp giảm trung bình 56,7\% kích thước tải truyền, giữ độ trễ trung bình quanh 84 ms và tỷ lệ mất gói trung bình 3,41\%; lớp bảo mật AES-128-CCM kết hợp cửa sổ Anti-Replay chỉ tốn khoảng 1,08 ms xử lý nhưng phát hiện và loại bỏ đầy đủ các gói thử nghiệm sửa bit, sai khóa và phát lại.
+\end{itemize}
+
+\noindent\textbf{Hạn chế hiện tại:}
+
+Bên cạnh những kết quả đã chạy được, hệ thống vẫn còn hai điểm hạn chế cần cải thiện thêm. Thứ nhất, các thông số công suất và năng lượng mỗi gói trong báo cáo hiện mới được tính thông qua mô hình toán học hiệu chuẩn theo datasheet EFR32MG21 (\texttt{mesh\_energy.c}), chưa đo đối chứng trực tiếp bằng công cụ Energy Profiler trên Simplicity Studio v5. Thứ hai, node Client BLE-Mesh vẫn để bộ thu vô tuyến lắng nghe nền liên tục và chưa bật chế độ Low Power Node (LPN) kết hợp Friend Node, nên dòng tiêu thụ trung bình ở trạng thái chờ còn ở mức khoảng 7,6 mA ($\approx 25{,}4\text{ mW}$ ở 3,3 V).
+
+\noindent\textbf{Hướng phát triển:} Trong các bước tiếp theo, nhóm dự kiến cấu hình chế độ LPN/Friend Node để giảm dòng nền cho các node cảm biến chạy pin, đo lại dòng thực tế bằng Energy Profiler để hiệu chỉnh mô hình năng lượng, đồng thời mở rộng thử nghiệm định vị trong nhà dựa trên RSSI đa node.
+
+\begin{itemize}
+  \item \textbf{GitHub:} \url{https://github.com/MinhQuocNguyenHoang/Group-9-Project.git}
+  \item \textbf{Google Drive (Video demo):} \url{https://drive.google.com/drive/folders/1x5QELhA6REaNc2awsvdepmhuVq_pAbhI?usp=drive_link}
+\end{itemize}

@@ -1,0 +1,28 @@
+% =============================================================================
+% II.3.a. CHƯƠNG TRÌNH PROVISIONER
+% =============================================================================
+\subsubsection{Chương trình Provisioner (\texttt{cau3/btmesh\_provisioner})}
+
+Khi bo mạch khởi động, nếu người dùng giữ nút BTN0 hoặc BTN1 thì Provisioner sẽ xóa bộ nhớ Flash để thực hiện Factory Reset. Tại sự kiện \texttt{sl\_btmesh\_evt\_prov\_initialized\_id}, nếu chưa có mạng sẵn (\texttt{networks == 0}), chương trình khởi tạo mạng mới với cặp khóa cố định 16 byte \texttt{fixed\_netkey} và \texttt{fixed\_appkey}, cấu hình phát lặp tầng mạng \texttt{sl\_btmesh\_test\_set\_nettx(2, 2)} và tăng thời gian chờ phản hồi cấu hình lên 10 giây. Trong quá trình vận hành, nhấn ngắn BTN0 dùng để quét các thiết bị chưa cấp phát vào bảng \texttt{bluetooth\_device\_table[]} (tối đa 8 thiết bị), còn nhấn giữ BTN0 hoặc BTN1 dùng để cấp phát thiết bị qua kênh PB-ADV.
+
+Sau khi cấp phát Unicast Address thành công, Provisioner gọi \texttt{sl\_btmesh\_config\_client\_get\_dcd()} để lấy bảng DCD và giải mã bằng \texttt{DCD\_decode()}. Dựa trên mã Model ID đọc được, hàm \texttt{config\_check()} tự động gán cặp địa chỉ nhóm \texttt{0xC002} và \texttt{0xC001} theo từng vai trò Server, Client hoặc Relay. Tiếp đó, máy trạng thái lần lượt thực hiện nạp AppKey, bind model, cài đặt Publish với $\text{TTL} = 5$ (đủ bước nhảy qua Relay) và đăng ký Subscribe; mỗi bước đều hỗ trợ thử lại tối đa 5 lần khi mất gói vô tuyến trước khi báo \texttt{"Prov OK"} lên LCD.
+
+\begin{lstlisting}[style=cstylebase]
+// cau3/btmesh_provisioner/app.c: Tự động phân quyền PUB/SUB theo vai trò từ DCD
+static void config_check(void) {
+  memset(&_sConfig, 0, sizeof(_sConfig));
+  for (int i = 0; i < _sDCD_Prim.numVendorModels; i++) {
+    uint16_t mid = _sDCD_Prim.vendor_models[i].model_id;
+    if (mid == MY_VENDOR_SERVER_ID) {      // Server (0x1111): PUB 0xC001, SUB 0xC002
+      config_pub_add(mid, VENDOR_ID, CUSTOM_STATUS_GRP_ADDR);
+      config_sub_add(mid, VENDOR_ID, CUSTOM_CTRL_GRP_ADDR);   config_bind_add(mid, VENDOR_ID);
+    } else if (mid == MY_VENDOR_CLIENT_ID) { // Client (0x2222): PUB 0xC002, SUB 0xC001
+      config_pub_add(mid, VENDOR_ID, CUSTOM_CTRL_GRP_ADDR);
+      config_sub_add(mid, VENDOR_ID, CUSTOM_STATUS_GRP_ADDR); config_bind_add(mid, VENDOR_ID);
+    } else if (mid == MY_VENDOR_RELAY_ID) {  // Relay  (0x3333): PUB/SUB 0xC002
+      config_pub_add(mid, VENDOR_ID, CUSTOM_CTRL_GRP_ADDR);
+      config_sub_add(mid, VENDOR_ID, CUSTOM_CTRL_GRP_ADDR);   config_bind_add(mid, VENDOR_ID);
+    }
+  }
+}
+\end{lstlisting}

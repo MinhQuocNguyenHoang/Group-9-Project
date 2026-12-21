@@ -1,0 +1,41 @@
+% =============================================================================
+% I.3.b. CHƯƠNG TRÌNH GIAO TIẾP SPI & BMP280
+% =============================================================================
+\subsubsection{Chương trình thực hiện giao tiếp SPI và cảm biến BMP280}
+
+Ngoại vi \texttt{USART2} hoạt động ở chế độ SPI Master 4 dây (\texttt{PC00} MOSI, \texttt{PC01} MISO, \texttt{PC02} SCLK) và dùng chung giữa BMP280 (\texttt{CSB = PD02}, Active Low, Mode 3 @ 500 kHz) với màn hình Memory LCD (\texttt{SCS = PC03}, Active High, Mode 0 @ 1 MHz). Trong \texttt{cau1/drivers/spi\_bus.c}, lớp HAL định tuyến sẵn đường \texttt{RXROUTE} cho chân \texttt{PC01} (do thư viện LCD chỉ bật chiều truyền TX) và bổ sung hàm \texttt{spi\_bus\_run\_diagnostic()} để kiểm tra bus khi cần. Trước mỗi phiên đọc ghi BMP280, hàm \texttt{spi\_bus\_select\_bmp280()} hạ \texttt{PC03} xuống mức thấp, lưu cấu hình \texttt{USART2->CTRL} của LCD, chuyển sang Mode 3 rồi mới kéo \texttt{PD02} xuống thấp; sau khi truyền xong, cấu hình Mode 0 được khôi phục lại như cũ.
+
+\begin{lstlisting}[style=cstylebase]
+// cau1/drivers/spi_bus.c: Chuyển đổi Mode 0 (LCD) <-> Mode 3 (BMP280)
+void spi_bus_select_bmp280(void) {
+  GPIO_PinModeSet(SPI_CS_MEMLCD_PORT, SPI_CS_MEMLCD_PIN, gpioModePushPull, 0);
+  s_saved_ctrl = SPI_BUS_USART->CTRL;
+  USART_BaudrateSyncSet(SPI_BUS_USART, 0U, SPI_BUS_BMP280_BAUDRATE_HZ);
+  SPI_BUS_USART->CTRL = (s_saved_ctrl & ~(USART_CTRL_CLKPOL | USART_CTRL_CLKPHA
+                        | USART_CTRL_SMSDELAY)) | USART_CTRL_CLKPOL | USART_CTRL_CLKPHA;
+  SPI_BUS_USART->CMD = USART_CMD_CLEARRX;
+  GPIO_PinOutClear(SPI_CS_BMP280_PORT, SPI_CS_BMP280_PIN);
+}
+void spi_bus_deselect_bmp280(void) {
+  GPIO_PinOutSet(SPI_CS_BMP280_PORT, SPI_CS_BMP280_PIN);
+  SPI_BUS_USART->CTRL = s_saved_ctrl; // Khôi phục Mode 0 cho Memory LCD
+}
+\end{lstlisting}
+
+Ở tầng driver \texttt{cau1/sensors/bmp280.c}, chuẩn SPI 4 dây của BMP280 dùng bit 7 của địa chỉ thanh ghi để phân biệt ghi (\texttt{addr \& 0x7F}) và đọc (\texttt{addr | 0x80}). Khi khởi tạo, \texttt{bmp280\_init()} đọc thanh ghi \texttt{CHIP\_ID} (\texttt{0xD0}) để kiểm tra mã chip (\texttt{0x58} với BMP280 hoặc \texttt{0x60} với BME280, có đọc lại lần 2 sau 2 ms để chắc chắn chip đã chuyển sang chế độ SPI). Sau đó, hàm gửi lệnh Soft Reset (\texttt{0xB6} vào \texttt{0xE0}), nạp 24 byte hệ số hiệu chuẩn từ NVM (\texttt{0x88..0x9F}) và ghi cấu hình \texttt{CONFIG = 0x88} ($t_{\text{sb}} = 500\text{ ms}$, lọc IIR $\times 4$) cùng \texttt{CTRL\_MEAS = 0x57} ($\text{osrs\_t} = \times 2$, $\text{osrs\_p} = \times 16$, Normal mode).
+
+Trong từng chu kỳ đo, \texttt{bmp280\_read()} kiểm tra lại \texttt{CHIP\_ID} rồi đọc burst 6 byte từ \texttt{0xF7..0xFC} để ghép hai giá trị ADC 20-bit \texttt{adc\_P} và \texttt{adc\_T}. Sau khi loại các mẫu lỗi bus (\texttt{0x80000}, \texttt{0}, \texttt{0xFFFFF}), driver chạy công thức bù số nguyên 32-bit cho nhiệt độ (cập nhật biến \texttt{t\_fine}) và 64-bit cho áp suất (đơn vị Pa). Kết quả áp suất phải nằm trong ngưỡng vật lý 300--1100 hPa trước khi tính độ cao ước tính $h\,(\text{m}) = 44330\,[1 - (P / 1013{,}25)^{0{,}19029495}]$.
+
+\begin{lstlisting}[style=cstylebase]
+// cau1/sensors/bmp280.c: Burst read 6 byte, bù 32/64-bit và kiểm tra biên vật lý
+bmp280_read_regs(BMP280_REG_PRESS_MSB, raw, 6);
+int32_t adc_P = ((int32_t)raw[0] << 12) | ((int32_t)raw[1] << 4) | (raw[2] >> 4);
+int32_t adc_T = ((int32_t)raw[3] << 12) | ((int32_t)raw[4] << 4) | (raw[5] >> 4);
+int32_t  temp_x100 = bmp280_compensate_T(adc_T); // 0.01 °C, cập nhật t_fine
+uint32_t press_pa  = bmp280_compensate_P(adc_P); // Pa (int64_t)
+if ((press_pa < 30000U) || (press_pa > 110000U)) { data->valid = false; return SL_STATUS_FAIL; }
+data->temperature   = (float)temp_x100 / 100.0f;
+data->pressure_hpa  = (float)press_pa  / 100.0f;
+data->altitude_m    = 44330.0f * (1.0f - powf(data->pressure_hpa / 1013.25f, 0.19029495f));
+data->press_hpa_x10 = (uint16_t)(press_pa / 10U);  data->valid = true;
+\end{lstlisting}

@@ -1,0 +1,57 @@
+% =============================================================================
+% I.3.a. CHƯƠNG TRÌNH GIAO TIẾP I2C & AHT20
+% =============================================================================
+\subsubsection{Chương trình thực hiện giao tiếp \texorpdfstring{\iic}{I2C} và cảm biến AHT20}
+
+Phần mềm giao tiếp \iic\ được chia thành hai lớp: lớp HAL trong \path{cau1/drivers/i2c_bus.c} phụ trách cấu hình ngoại vi \texttt{I2C0} (Master 100 kHz trên \texttt{PB00/PB01}) và lớp driver trong \path{cau1/sensors/aht20.c} gọi qua API của HAL. Cách tách này giúp việc thay thế cảm biến sau này không phải chỉnh lại cấu hình thanh ghi.
+
+Khi khởi tạo bus trong hàm \texttt{i2c\_bus\_init()}, chương trình thực hiện tuần tự bốn bước:
+\begin{enumerate}
+  \item Bật clock cho khối GPIO và \texttt{I2C0} vì mặc định các ngoại vi trên EFR32 đều tắt clock.
+  \item Tắt ngắt ngoài EXTI và xóa cờ ngắt đang treo trên \texttt{PB00/PB01} để tránh xung đột với hai nút nhấn \texttt{BTN0/BTN1} được khai báo sẵn trong dự án mẫu \texttt{bt\_soc\_empty}.
+  \item Thực hiện \iic\ Bus Recovery bằng cách tạm chuyển SCL sang Push-Pull và phát 9 xung clock ($\approx 100\text{ kHz}$), giúp giải phóng bus nếu cảm biến bị kẹt đường SDA ở mức thấp sau khi reset.
+  \item Cấu hình \texttt{PB00/PB01} về chế độ \texttt{gpioModeWiredAndPullUpFilter} (Open-Drain có pull-up nội và lọc nhiễu glitch), định tuyến qua \texttt{GPIO->I2CROUTE[0]} rồi gọi \texttt{I2C\_Init()}.
+\end{enumerate}
+
+Hàm truyền lõi \texttt{i2c\_transfer\_internal()} dịch trái địa chỉ 7-bit của AHT20 (\texttt{0x38 << 1 = 0x70}), chạy polling có giới hạn timeout 300.000 vòng và ghi lệnh \texttt{I2C\_CMD\_ABORT} khi gặp NACK hoặc lỗi bus. Ngoài ra, file còn có hàm \texttt{i2c\_bus\_scan()} quét dải địa chỉ \texttt{0x08..0x77} để kiểm tra kết nối phần cứng khi gỡ lỗi.
+
+\begin{lstlisting}[style=cstylebase]
+// cau1/drivers/i2c_bus.c: Tắt ngắt EXTI BTN0/1 & phát 9 xung Bus Recovery
+GPIO_IntDisable((1UL << I2C_BUS_SCL_PIN) | (1UL << I2C_BUS_SDA_PIN));
+GPIO_IntClear((1UL << I2C_BUS_SCL_PIN) | (1UL << I2C_BUS_SDA_PIN));
+GPIO_PinModeSet(I2C_BUS_SCL_PORT, I2C_BUS_SCL_PIN, gpioModePushPull, 1);
+GPIO_PinModeSet(I2C_BUS_SDA_PORT, I2C_BUS_SDA_PIN, gpioModeInputPull, 1);
+for (int i = 0; i < 9; i++) {
+  GPIO_PinOutClear(I2C_BUS_SCL_PORT, I2C_BUS_SCL_PIN); sl_udelay_wait(5);
+  GPIO_PinOutSet(I2C_BUS_SCL_PORT, I2C_BUS_SCL_PIN);   sl_udelay_wait(5);
+}
+GPIO_PinModeSet(I2C_BUS_SCL_PORT, I2C_BUS_SCL_PIN, gpioModeWiredAndPullUpFilter, 1);
+GPIO_PinModeSet(I2C_BUS_SDA_PORT, I2C_BUS_SDA_PIN, gpioModeWiredAndPullUpFilter, 1);
+\end{lstlisting}
+
+Ở lớp driver \texttt{aht20.c}, hàm \texttt{aht20\_init()} chờ 40 ms sau khi cấp nguồn rồi gửi lệnh \texttt{0x71} đọc byte trạng thái. Nếu bit hiệu chuẩn (Bit 3) bằng 0, driver sẽ gửi chuỗi khởi tạo \texttt{0xBE 0x08 0x00}. Khi xảy ra lỗi truyền, cờ \texttt{s\_aht20\_initialized} được đưa về \texttt{false} để chu kỳ đo tiếp theo tự khởi tạo lại cảm biến.
+
+Để tránh chặn vòng lặp BLE trong thời gian ADC nội chuyển đổi, quá trình đọc được tách thành hai bước. Đầu tiên, \texttt{aht20\_trigger()} gửi lệnh \texttt{0xAC 0x33 0x00} rồi trả quyền điều khiển ngay cho CPU. Sau khi bộ định thời phần mềm đếm đủ 85 ms, \texttt{aht20\_fetch()} mới đọc về 7 byte dữ liệu, kiểm tra bit Busy (tối đa 5 lần cách nhau 5 ms) và kiểm lỗi CRC-8 với đa thức \texttt{0x31} (giá trị khởi tạo \texttt{0xFF}). Hai giá trị thô 20-bit sau đó được quy đổi theo công thức datasheet:
+\begin{equation}
+  \text{RH (\%)} = \frac{S_{\text{RH}}}{2^{20}} \times 100, \qquad
+  T\,(^\circ\text{C}) = \frac{S_{T}}{2^{20}} \times 200 - 50
+\end{equation}
+
+\begin{lstlisting}[style=cstylebase]
+// cau1/sensors/aht20.c: Kiểm lỗi CRC-8 (0x31) và tách giá trị 20-bit RH & T
+static uint8_t aht20_crc8(const uint8_t *data, uint8_t len) {
+  uint8_t crc = 0xFFU;
+  for (uint8_t i = 0; i < len; i++) {
+    crc ^= data[i];
+    for (uint8_t b = 8; b > 0; --b)
+      crc = (crc & 0x80U) ? (uint8_t)((crc << 1) ^ 0x31U) : (uint8_t)(crc << 1);
+  }
+  return crc;
+}
+uint32_t raw_hum  = ((uint32_t)rx[1] << 12) | ((uint32_t)rx[2] << 4) | ((rx[3] >> 4) & 0x0FUL);
+uint32_t raw_temp = (((uint32_t)rx[3] & 0x0FUL) << 16) | ((uint32_t)rx[4] << 8) | rx[5];
+data->humidity    = ((float)raw_hum  * 100.0f) / 1048576.0f;
+data->temperature = ((float)raw_temp * 200.0f) / 1048576.0f - 50.0f;
+data->temp_x100   = (int16_t)(data->temperature * 100.0f);
+data->hum_x100    = (uint16_t)(data->humidity * 100.0f);
+\end{lstlisting}
