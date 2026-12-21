@@ -1,0 +1,9 @@
+# Local Portable Android Toolchain (not part of repo)
+.toolchain/
+
+# Gradle & Android Studio build outputs
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
