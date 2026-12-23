@@ -41,11 +41,35 @@ python3 mesh_pc_gui.py /dev/ttyACM0 --port 8765
 ```
 
 ### 3. Windows (`windows/`)
-- **Web GUI Dashboard (recommended):** plug in `btmesh_server` and double-click `windows\run_gui_win.bat` (auto-installs `pyserial` once and opens `http://127.0.0.1:8765`). Run `windows\build_gui_exe.bat` to package a standalone `mesh_pc_gui_win.exe`.
-- **C CLI:**
-  ```bat
-  cd software\pc_gateway\windows
-  build.bat
-  mesh_pc_app.exe COM5
-  ```
-  *(Requires MinGW-w64 GCC; supports `--selftest` without hardware.)*
+
+#### Option A — Web GUI Dashboard (recommended)
+1. Plug in `btmesh_server` over USB.
+2. Open `software\pc_gateway\windows\`.
+3. Double-click `run_gui_win.bat` to start the dashboard:
+   - Installs `pyserial` automatically on the first run (requires Python 3).
+   - Auto-detects the J-Link / Silicon Labs COM port.
+   - Opens `http://127.0.0.1:8765` in your browser.
+4. *(Optional)* To test the UI without hardware:
+   ```bat
+   cd software\pc_gateway\windows
+   python mesh_pc_gui_win.py --demo
+   ```
+5. *(Optional)* To package a standalone `mesh_pc_gui_win.exe`:
+   - Double-click `build_gui_exe.bat` (requires Python 3).
+   - Keep `cloud_config.ini` in the same folder as the `.exe` when running.
+
+#### Option B — Prebuilt C CLI (`mesh_pc_app.exe`)
+1. Check the **JLink CDC UART Port** number in *Device Manager* (for example `COM5`).
+2. Run from Command Prompt:
+   ```bat
+   cd software\pc_gateway\windows
+   mesh_pc_app.exe COM5
+   ```
+3. *(Optional)* Useful flags and rebuild command:
+   ```bat
+   REM Run offline self-test (no hardware required)
+   mesh_pc_app.exe --selftest
+
+   REM Rebuild from source (requires MinGW-w64 GCC)
+   build.bat
+   ```
