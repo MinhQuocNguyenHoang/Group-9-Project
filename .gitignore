@@ -44,6 +44,9 @@ venv/
 mesh_sensor_data.csv
 mesh_eval_report.csv
 mesh_security_events.log
+*.db
+events.log
+sensor_log.csv
 !data/sample_logs/*.csv
 !data/sample_logs/*.log
 
