@@ -706,6 +706,11 @@ def send_uart_cmd(ser, cmd: str):
     ser.flush()
 
 
+def is_gateway_port(port):
+    description = f"{port.description} {port.manufacturer or ''}".lower()
+    return any(name in description for name in ("j-link", "jlink", "silicon labs", "efr"))
+
+
 def resolve_serial_port(explicit_port):
     if explicit_port:
         return explicit_port
@@ -715,8 +720,7 @@ def resolve_serial_port(explicit_port):
     if not ports:
         return None
     for p in ports:
-        desc = f"{p.description} {p.manufacturer or ''}".lower()
-        if "j-link" in desc or "jlink" in desc or "silicon labs" in desc or "efr" in desc:
+        if is_gateway_port(p):
             print(f"[AUTO] Chon cong J-Link/Silicon Labs: {p.device} ({p.description})")
             return p.device
     if len(ports) == 1:
@@ -793,25 +797,14 @@ class ReusableHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="Cross-platform Web GUI for BLE-Mesh Cau 3 (Windows & Linux)")
-    ap.add_argument("serial_port", nargs="?", help="COM port (e.g. COM5) or /dev/ttyACM0")
-    ap.add_argument("--port", type=int, default=8765, help="HTTP port for GUI (default 8765)")
-    ap.add_argument("--no-browser", action="store_true", help="Do not open browser automatically")
-    ap.add_argument("--demo", action="store_true", help="Run offline UI preview with simulated telemetry")
-    args = ap.parse_args()
-
+def run_dashboard(args, stop_evt, on_ready=None):
     base_dir = get_base_dir()
-    cloud = load_cloud_config(os.path.join(base_dir, "cloud_config.ini"))
-    if not args.demo:
-        init_csv_files(base_dir)
-
-    stop_evt = threading.Event()
+    cloud = {"enabled": 0}
     ser = None
 
     if args.demo:
         port_label = "DEMO"
-        state = AppState(port_label, {"enabled": 0})
+        state = AppState(port_label, cloud)
         state.push_log("[DEMO] Che do xem thu giao dien offline (khong ghi CSV/Cloud).", "log-eval")
 
         def demo_loop():
@@ -880,21 +873,23 @@ def main() -> int:
         rx_thread.start()
     else:
         if serial is None:
-            print("[ERROR] Thieu thu vien 'pyserial'.")
-            print("        Cai bang lenh: pip install pyserial")
-            return 1
+            raise RuntimeError("Thiếu thư viện pyserial. Chạy: python -m pip install pyserial")
 
         port_path = resolve_serial_port(args.serial_port)
         if not port_path:
-            print("[ERROR] Khong tim thay cong COM/Serial nao. Hay cam board btmesh_server qua USB!")
-            print("        Hoac chay xem thu giao dien: python mesh_pc_gui_win.py --demo")
-            return 1
+            raise RuntimeError("Không tìm thấy cổng COM. Hãy cắm board btmesh_server qua USB.")
 
+        cloud = load_cloud_config(os.path.join(base_dir, "cloud_config.ini"))
         try:
             ser = serial.Serial(port_path, baudrate=115200, timeout=0.1)
-        except Exception as exc:
-            print(f"[ERROR] Khong the mo cong {port_path}: {exc}")
-            return 1
+        except OSError as exc:
+            raise RuntimeError(f"Không mở được {port_path}. Nếu cổng đang được dùng, hãy đóng ứng dụng đó.\n{exc}") from exc
+
+        try:
+            init_csv_files(base_dir)
+        except OSError:
+            ser.close()
+            raise
 
         state = AppState(port_path, cloud)
 
@@ -926,33 +921,167 @@ def main() -> int:
             pass
 
     try:
-        server = ReusableHTTPServer(("127.0.0.1", args.port), make_handler(state, ser, args.demo))
-    except OSError as exc:
-        stop_evt.set()
-        if ser is not None:
-            ser.close()
-        print(f"[ERROR] Cong HTTP {args.port} dang ban ({exc}).")
-        print(f"        Thu doi cong: python mesh_pc_gui_win.py --port 8766")
-        return 1
+        try:
+            server = ReusableHTTPServer(("127.0.0.1", args.port), make_handler(state, ser, args.demo))
+        except OSError as exc:
+            raise RuntimeError(f"Không mở được cổng HTTP {args.port}. Hãy đóng gateway đang chạy rồi thử lại.\n{exc}") from exc
 
-    url = f"http://127.0.0.1:{args.port}"
-    print(f"[GUI] Dang chay tai: {url}")
-    print(f"[GUI] Thu muc du lieu: {base_dir}")
-    print(f"[GUI] Supabase Cloud: {'ON (' + cloud['device_id'] + ')' if (not args.demo and cloud['enabled']) else 'OFF'}")
-    print("[GUI] Nhan Ctrl+C de dung.")
-    if not args.no_browser:
-        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+        with server:
+            url = f"http://127.0.0.1:{server.server_port}"
+            print(f"[GUI] Dang chay tai: {url}")
+            print(f"[GUI] Thu muc du lieu: {base_dir}")
+            print(f"[GUI] Supabase Cloud: {'ON (' + cloud['device_id'] + ')' if cloud['enabled'] else 'OFF'}")
+            if on_ready is not None:
+                on_ready(url)
+            if not args.no_browser:
+                threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
 
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
+            server.timeout = 0.25
+            while not stop_evt.is_set():
+                server.handle_request()
     finally:
         stop_evt.set()
-        server.server_close()
         rx_thread.join(timeout=1.0)
         if ser is not None:
             ser.close()
+
+
+def show_board_picker(args):
+    from queue import Empty, SimpleQueue
+    import tkinter as tk
+    from tkinter import ttk
+
+    root = tk.Tk()
+    root.title("BLE Mesh PC Gateway")
+    root.resizable(False, False)
+    panel = ttk.Frame(root, padding=16)
+    panel.grid()
+    ttk.Label(panel, text="Cổng COM của board btmesh_server").grid(row=0, column=0, columnspan=3, sticky="w")
+
+    ports = []
+    stop_evt = None
+    closing = False
+    dashboard_url = ""
+    messages = SimpleQueue()
+    picker = ttk.Combobox(panel, state="readonly", width=50)
+    picker.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 12))
+    status = tk.StringVar()
+    ttk.Label(panel, textvariable=status, wraplength=410).grid(row=3, column=0, columnspan=3, sticky="w", pady=(12, 0))
+
+    def refresh_ports():
+        selected = picker.get()
+        ports[:] = sorted(list_ports.comports(), key=lambda port: not is_gateway_port(port)) if list_ports else []
+        labels = [f"{port.device} — {port.description}" for port in ports]
+        picker.configure(values=labels)
+        if ports:
+            picker.current(labels.index(selected) if selected in labels else 0)
+            connect_button.state(["!disabled"])
+            status.set("Chọn cổng của board rồi bấm Kết nối.")
+        else:
+            picker.set("")
+            connect_button.state(["disabled"])
+            status.set("Chưa thấy cổng COM. Cắm board qua USB rồi bấm Làm mới.")
+
+    def start(demo=False):
+        nonlocal stop_evt
+        port = None if demo else ports[picker.current()].device
+        session = argparse.Namespace(serial_port=port, port=args.port, no_browser=args.no_browser, demo=demo)
+        stop_evt = threading.Event()
+
+        def worker(event):
+            error = None
+            try:
+                run_dashboard(session, event, lambda url: messages.put(("ready", url)))
+            except Exception as exc:
+                error = str(exc)
+            finally:
+                messages.put(("finished", error))
+
+        picker.state(["disabled"])
+        refresh_button.state(["disabled"])
+        demo_button.state(["disabled"])
+        connect_button.configure(text="Ngắt kết nối", command=stop)
+        connect_button.state(["!disabled"])
+        status.set("Đang mở chế độ demo…" if demo else f"Đang kết nối {port}…")
+        threading.Thread(target=worker, args=(stop_evt,), daemon=True).start()
+
+    def stop():
+        stop_evt.set()
+        connect_button.state(["disabled"])
+        browser_button.state(["disabled"])
+        status.set("Đang dừng dashboard…")
+
+    def close():
+        nonlocal closing
+        if stop_evt is None:
+            root.destroy()
+        else:
+            closing = True
+            stop()
+
+    def poll_messages():
+        nonlocal stop_evt, dashboard_url
+        try:
+            event, message = messages.get_nowait()
+        except Empty:
+            pass
+        else:
+            if event == "ready":
+                if not stop_evt.is_set():
+                    dashboard_url = message
+                    status.set(f"Dashboard đang chạy tại {dashboard_url}")
+                    browser_button.state(["!disabled"])
+            else:
+                if closing:
+                    root.destroy()
+                    return
+                stop_evt = None
+                dashboard_url = ""
+                picker.state(["!disabled"])
+                refresh_button.state(["!disabled"])
+                demo_button.state(["!disabled"])
+                browser_button.state(["disabled"])
+                connect_button.configure(text="Kết nối", command=start)
+                refresh_ports()
+                if message:
+                    status.set(message)
+        root.after(100, poll_messages)
+
+    refresh_button = ttk.Button(panel, text="Làm mới", command=refresh_ports)
+    refresh_button.grid(row=1, column=2, padx=(8, 0), pady=(4, 12))
+    connect_button = ttk.Button(panel, text="Kết nối", command=start)
+    connect_button.grid(row=2, column=0, sticky="ew")
+    demo_button = ttk.Button(panel, text="Chạy demo", command=lambda: start(demo=True))
+    demo_button.grid(row=2, column=1, sticky="ew", padx=8)
+    browser_button = ttk.Button(panel, text="Mở dashboard", command=lambda: webbrowser.open(dashboard_url))
+    browser_button.grid(row=2, column=2, sticky="ew")
+    browser_button.state(["disabled"])
+
+    refresh_ports()
+    root.protocol("WM_DELETE_WINDOW", close)
+    root.after(100, poll_messages)
+    root.mainloop()
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Cross-platform Web GUI for BLE-Mesh Cau 3 (Windows & Linux)")
+    ap.add_argument("serial_port", nargs="?", help="COM port (e.g. COM5) or /dev/ttyACM0")
+    ap.add_argument("--port", type=int, default=8765, help="HTTP port for GUI (default 8765)")
+    ap.add_argument("--no-browser", action="store_true", help="Do not open browser automatically")
+    ap.add_argument("--demo", action="store_true", help="Run offline UI preview with simulated telemetry")
+    args = ap.parse_args()
+
+    if getattr(sys, "frozen", False) and not (args.demo or args.serial_port):
+        show_board_picker(args)
+        return 0
+
+    try:
+        run_dashboard(args, threading.Event())
+    except KeyboardInterrupt:
+        pass
+    except (OSError, RuntimeError) as exc:
+        print(f"[ERROR] {exc}")
+        return 1
     return 0
 
 
